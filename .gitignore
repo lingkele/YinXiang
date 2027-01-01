@@ -1,0 +1,31 @@
+# Build output / tool caches
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/out/
+android/local.properties
+
+# Release signing material (never commit)
+android/keystore.properties
+android/keystore/
+*.jks
+*.keystore
+
+# Local archives (release APK + checksums live in dist/, attached to GitHub Releases)
+dist/
+
+# External dependencies not carried in this repository
+#   upstream/       SpektraLab source pinned by commit (see README / NOTICES.md)
+#   tools/glslang/  Khronos glslang Windows binaries used at build time
+upstream/
+tools/glslang/
+
+# Assistant / project logs
+.workbuddy/
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
