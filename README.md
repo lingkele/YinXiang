@@ -15,7 +15,7 @@ Android 上的胶片与放大相纸模拟器：打开一张照片，选胶片与
 | versionName / versionCode | `1.0.0` / `1` |
 | minSdk / targetSdk / compileSdk | 29 / 34 / 37 |
 | ABI | arm64-v8a、x86_64 |
-| 导出 | JPEG（sRGB，质量 92）到 `Pictures/印相/`，标准档长边 3400 px / 高清档解码分辨率（长边 ≤4608、≤16 MP） |
+| 导出 | JPEG（sRGB，质量 92）到 `Pictures/印相/`，标准档长边 ≤3400 px（不放大）/ 高清档解码分辨率（长边 ≤4608、≤16 MP） |
 
 ## 功能
 

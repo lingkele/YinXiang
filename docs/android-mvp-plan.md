@@ -379,3 +379,13 @@
 - `MainActivity.kt` 顶栏移除「尺寸 · 素材名」副标题与 `TextOverflow` 未用导入；左侧保留应用图标 +「印相」（weight 1f 垂直居中），右侧仍是记录与「选择照片」。
 - 真机 560b1a11 debug/release 验证竖屏与横屏顶栏布局、无副标题残留；截图 ui_49_header_clean.png、ui_50_header_landscape.png、m5_08_release_header_clean.png。
 - release 重建：dist/YinXiang-1.0.0-release.apk 21,551,040 字节，SHA-256 19363e1cad414effc433c8d2097931e19f4392f0c23bbf196d4d82880fb59cbd（SHA256SUMS.txt / README 已同步），apksigner v2 通过；debug 包已卸载、release 清数据回默认。
+
+## M5 回归与验收（已完成，2027-01-02；15 Ultra 待补测）
+
+- 详细报告见 `docs/android-m5-acceptance.md`。
+- 发布物：`dist/YinXiang-1.0.0-release.apk`（21,551,040 字节，SHA-256 `19363e1c…59cbd`）已发布为 GitHub Release `v1.0.0`（https://github.com/lingkele/YinXiang/releases/tag/v1.0.0 ，含 APK 与 `SHA256SUMS.txt`，GitHub 侧摘要一致）；tag `v1.0.0` 指向 `6ce35c7`。
+- 小米 17 Pro Max（`560b1a11`，Android 17 / SM8850）：设备内 `base.apk` SHA-256 与 `dist/` 一致；31 项回归全绿（启动 135 ms + 首帧 234 ms；12MP open 176–189 ms / 首帧 258–261 ms；实时滑杆 10 帧/0.9 s 66–95 ms 每帧；标准导出 3400×2550 2.7–4.0 s；高清 4032×3024 9.4 s、24MP 4608×3072 9.9 s；取消导出在 27% 处生效无产物；A/B、撤销重做 4 步往返、裁剪取消、重置、记录查看/分享/重编辑/移除、关于与 GPL、横屏、Photo Picker URI 跨进程恢复、PNG 输入均通过；PSS 222 MB）。截图 `android/out/m5_10..m5_56`。
+- MuMu x86_64 模拟器（Android 15）：`adb install -r` 通过，冷启 664 ms / 首帧 459 ms，默认态与 Tri-X 黑白配对、裁剪 1:1、冷启动恢复、标准 hi-res 导出（示例场景 960×600 74 ms；12MP 3400×2550 仅 228 ms——宿主 GPU）、示例场景高清导出全部通过；测后已卸载并清理。
+- 数值一致性抽检（替代桌面参考帧，本机无 MSVC/clang/CMake 无法构建桌面渲染器）：17 Pro Max vs MuMu 同参数导出——示例场景标准档 960×600：平均差 0.057/255、最大 5、PSNR 60.51 dB；12MP 标准档 3400×2550：均值 RGB [64.78,95.00,115.84] vs [64.78,94.99,115.84]、平均差 0.090/255、最大 13、>8/255 为 0%、PSNR 57.32 dB → 跨 GPU/架构数值一致。同机 std vs hires（缩到 3400）：均值一致（≤0.1/255），像素差来自颗粒/光晕按分辨率重算 + 重采样（PSNR 31.39 dB），非漂移。
+- 观察项（不阻塞，1.0.1）：导出进度卡显示引擎阶段键（`filming.expose.halation`）未本地化；解码失败文案仅「显示耗时浮层」开启时可见（可由不完整 PNG 触发）；记录「素材」名显示 Photo Picker 降级名（如 `28535.jpg`）；示例场景导出不上采样（960×600→960×600），README 已补「不放大」说明。
+- 遗留：小米 15 Ultra（`5e0aef2f`）安装时 MIUI 需手机点「继续安装」，期间设备从 adb 掉线，未完成回归；其 `/sdcard/Download/YinXiang-1.0.0-release.apk`、`/sdcard/Pictures/spk_photo_12mp.jpg`、`/data/local/tmp/yx.apk` 待重连后清理。17 Pro Max 与 MuMu 测后已恢复干净状态（17 Pro Max `pm clear` 保留 release 安装；测试导出/照片/截图临时文件已删）。
