@@ -373,3 +373,9 @@
 - `StockChip.kt` 9 条 `paper(...)` 全部替换为实测色，例如 Endura Premier `#85C1DC #E1D3C4 #D9D3BD #867D3B #575222`、Supra Endura `#81B1C5 #DAC9AF #D9CCA9 #837B44 #5E5827`、Ultra Endura `#8AB9CD #CFC2BC #CBC2B6 #8A6F35 #5E481D`、Vision 2383 `#86ACBB #DBC3AB #D9C6A6 #827B4A #5A5A2A`、Vision Premier 2393 `#80ABBE #DAC4AD #D8C6A6 #7D7543 #565423`、Multigrade IV RC `#D7D7D7 #DADADA #DADBDB #979797 #616161`。原始数据归档 `docs/paper-swatch-calibration.json`，成片联系表 `android/out/ui_45_paper_render_sheet.png`。
 - 真机 560b1a11：debug 与 release 均横滚检查全部 9 张相纸卡片、点选 Vision Premier 2393 后标题与预览更新正常；截图 ui_45..ui_48、m5_07_release_paper.png。
 - release 重建：dist/YinXiang-1.0.0-release.apk 21,551,040 字节，SHA-256 b8a33a3392ee6dbc873230664dfdd5ba44f5d50e3b1c0f0f1030fc7cb6b97133（SHA256SUMS.txt / README 已同步），apksigner v2 通过；debug 包已卸载、release 清数据回默认。
+
+## 顶栏去掉副标题
+
+- `MainActivity.kt` 顶栏移除「尺寸 · 素材名」副标题与 `TextOverflow` 未用导入；左侧保留应用图标 +「印相」（weight 1f 垂直居中），右侧仍是记录与「选择照片」。
+- 真机 560b1a11 debug/release 验证竖屏与横屏顶栏布局、无副标题残留；截图 ui_49_header_clean.png、ui_50_header_landscape.png、m5_08_release_header_clean.png。
+- release 重建：dist/YinXiang-1.0.0-release.apk 21,551,040 字节，SHA-256 19363e1cad414effc433c8d2097931e19f4392f0c23bbf196d4d82880fb59cbd（SHA256SUMS.txt / README 已同步），apksigner v2 通过；debug 包已卸载、release 清数据回默认。
