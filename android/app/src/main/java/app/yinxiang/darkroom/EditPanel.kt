@@ -143,12 +143,17 @@ fun EditPanel(
                 }
                 when (tabIndex) {
                     0 -> {
+                        val reversal = isReversalFilm(ui.film.id)
                         StockRow("胶片", FILMS, ui.film, enabled, onFilm)
                         Spacer(Modifier.height(8.dp))
-                        StockRow("相纸", PAPERS, ui.paper, enabled, onPaper)
+                        StockRow(
+                            "相纸", PAPERS, ui.paper, enabled && !reversal, onPaper,
+                            hint = if (reversal) "反转片直接成片，无需相纸" else "",
+                        )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "选片与选纸会重建管线；标「实时」的滑杆不重建，拖动即出图。",
+                            if (reversal) "反转片是正片，直接扫描成片；相纸只作用于负片。"
+                            else "选片与选纸会重建管线；标「实时」的滑杆不重建，拖动即出图。",
                             fontSize = 11.sp,
                             lineHeight = 16.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -530,6 +535,7 @@ private fun StockRow(
     selected: Stock,
     enabled: Boolean,
     onSelect: (Stock) -> Unit,
+    hint: String = "",
 ) {
     val listState = rememberLazyListState()
     val selectedIdx = stocks.indexOfFirst { it.id == selected.id }
@@ -555,6 +561,15 @@ private fun StockRow(
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
             )
+            if (hint.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    hint,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.secondary,
+                    maxLines = 1,
+                )
+            }
         }
         LazyRow(
             state = listState,

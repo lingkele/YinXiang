@@ -355,3 +355,13 @@
   - **关于页**（`AboutScreen.kt`）：返回改图标按钮，许可对话框与表面色适配暗色主题。
   - **真机实测（小米 17 Pro Max，debug 逐项 + release R8 冒烟）**：首屏/构图/调色/高级/裁剪（拖动角点、1:1 预设、裁剪态内右转与水平翻转、取消/应用）/导出底部面板/标准导出（提示条 + 分享）/记录页（列表、移除确认、空态）/关于页/横屏布局（左列工具与预览并排）截图正常（`android/out/ui_01…ui_22_*.png`、`m5_01_release_ui.png`）；撤销/重做图标状态正确（`live #3 960×600 裁剪/旋转`）；按住对比原片胶囊变琥珀色并显示「原片」；横屏自动适配；release 清空数据冷启动 `open 180ms`、首帧 `185ms` 正常。
   - **产物**：`dist/YinXiang-1.0.0-release.apk` = 21,567,424 字节，SHA-256 `0a2d7c686ff7daf5843e9d97a058246453c7132df84567917f548b93329b383f`，`apksigner verify` 通过（v2），`aapt2` 包名/标签/版本不变；README 哈希同步。设备已清理本次测试导出、测试照片、临时脚本与 `pm clear`，release 为干净初始状态；debug 变体已卸载。
+
+## 胶片缩略图按真实成片校准 + 反转片/黑白片渲染修复
+
+- 发现并修复两处成片错误（上游 profile/desktop 策略对照）：
+  - **反转片（Ektachrome 100 / Kodachrome 64 / Provia 100F / Velvia 100）** 之前走负片印相链，成片严重红棕；现按 desktop 策略 `scan_film=true` 直接正片扫描成片。新增 `StockRules.kt`：`isReversalFilm`，`baseDelta` 增加 `scan_film`，选片/撤销/重置的状态 delta 均同步 `scan_film`。
+  - **黑白胶片（Tri-X 400 / T-Max 100 / Acros II 100 / HP5 Plus 400）** 默认配彩纸 Portra Endura 会染成红棕；现选黑白胶片自动配 ❬Ilford Multigrade IV RC❭，切回彩片时若相纸为黑白纸自动切回 Portra Endura（`pairedPaper`）。
+  - 反转片时相纸不参与成像：胶片页相纸行禁用并注明「反转片直接成片，无需相纸」。
+- 缩略图色调校准：debug-only `CalibrateActivity`（`app/src/debug/...`）用真实引擎渲染与缩略图同一构图的合成场景（720×540，固定曝光 `auto_exposure=false`，配对相纸），逐片采样天空顶/天空底（渐变线性外推）/太阳/远山/草地，22 款胶片 `STOCK_LOOKS` 全部替换为实测色（如 Portra 400 `#7FB0C8 #D4C7B4 #D4C9AE #827B4A #605A2F`，Velvia 100 `#94B2C5 #D8D0BF #D2D0BF #858651 #606232`，Tri-X `#D7D7D7 #DADADA #DADBDB #979797 #616161`）。校准数据归档 `docs/film-swatch-calibration.json`（联系表 `android/out/ui_44_film_render_sheet.png`）。相纸 9 款缩略图未动。
+- 真机验证（小米 17 Pro Max）：debug 与 release 均验证选 Ektachrome 成片正常+相纸禁用提示、选 Tri-X/T-Max 自动切 Multigrade 且黑白成片正常、切回 Portra 400 相纸自动回 Portra Endura；截图 ui_39..ui_44、m5_04..m5_06。
+- release 重建：dist/YinXiang-1.0.0-release.apk 21,551,040 字节，SHA-256 8d66a61c1a00dec2bbbbb8007a9c82cb391f577d893b341adf9ee111360e1989（SHA256SUMS.txt / README 已同步），apksigner v2 通过；debug 包已卸载、release 已清数据回默认。

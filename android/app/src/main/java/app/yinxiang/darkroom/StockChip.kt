@@ -71,32 +71,35 @@ private fun paper(
 ) = StockLook(StockFrame.Paper, Color(skyTop), Color(skyBottom), Color(hill), Color(ground), Color(sun))
 
 private val STOCK_LOOKS: Map<String, StockLook> = mapOf(
+    // Film looks below are sampled from the engine's own renders of this same
+    // swatch scene (fixed exposure, paired print stock) — see
+    // app/src/debug/.../CalibrateActivity.kt. They track real output, not guesses.
     // ---- colour negative ----
-    "kodak_portra_160" to film(0xFFA9C4D0, 0xFFE8E4D7, 0xFFA8AE99, 0xFF999E82, 0xFFFBF2DA),
-    "kodak_portra_400" to film(0xFF9FBCC6, 0xFFE7DCC5, 0xFFA8A583, 0xFFA98A5F, 0xFFFCE3B4),
-    "kodak_portra_800" to film(0xFF8FB0BC, 0xFFF0D2A6, 0xFFB39566, 0xFF8F6A44, 0xFFFFD28C),
-    "kodak_ektar_100" to film(0xFF2D86C4, 0xFFBFE0ED, 0xFFB8552F, 0xFF9C3F24, 0xFFFFE27A),
-    "kodak_gold_200" to film(0xFF9EC2D6, 0xFFF4D99A, 0xFFC39A52, 0xFF9A7434, 0xFFFFE083),
-    "kodak_ultramax_400" to film(0xFF6FA9D2, 0xFFF0D6AC, 0xFFB5714A, 0xFF8E5433, 0xFFFFDB8F),
-    "fujifilm_c200" to film(0xFF9BC2C6, 0xFFE3E0C2, 0xFF7E9367, 0xFF657A4F, 0xFFF5EBBE),
-    "fujifilm_pro_400h" to film(0xFFC3DEDC, 0xFFF0EEDC, 0xFFA7BEAB, 0xFF8FA895, 0xFFFFF6E0),
-    "fujifilm_xtra_400" to film(0xFF8CBBD3, 0xFFEADFBE, 0xFF8C9C68, 0xFF708254, 0xFFF7EBC0),
+    "kodak_portra_160" to film(0xFF83B2C9, 0xFFD2C6B6, 0xFFD1C9B0, 0xFF857A4B, 0xFF615A35),
+    "kodak_portra_400" to film(0xFF7FB0C8, 0xFFD4C7B4, 0xFFD4C9AE, 0xFF827B4A, 0xFF605A2F),
+    "kodak_portra_800" to film(0xFF7FACC3, 0xFFD1C5B2, 0xFFD0C7AE, 0xFF807C4D, 0xFF5E5D33),
+    "kodak_ektar_100" to film(0xFF7DB1CA, 0xFFD4C6B6, 0xFFD2C8AF, 0xFF847A43, 0xFF5D582B),
+    "kodak_gold_200" to film(0xFF82AFC5, 0xFFD2C6B5, 0xFFD2C9B0, 0xFF7D7B4B, 0xFF5A5A30),
+    "kodak_ultramax_400" to film(0xFF7FACC4, 0xFFD2C6B3, 0xFFD1C8AE, 0xFF7F7D4D, 0xFF5D5D33),
+    "fujifilm_c200" to film(0xFF83B2D0, 0xFFDCCCBB, 0xFFD8CDB5, 0xFF8A7F3C, 0xFF605C28),
+    "fujifilm_pro_400h" to film(0xFF84ACC6, 0xFFD3C6B6, 0xFFD2C8B1, 0xFF867C47, 0xFF635C2D),
+    "fujifilm_xtra_400" to film(0xFF83B4D5, 0xFFDECEBF, 0xFFD9CFB6, 0xFF8D8136, 0xFF625D25),
     // ---- colour reversal ----
-    "kodak_ektachrome_100" to film(0xFF2079BC, 0xFFB9E2F5, 0xFF356E56, 0xFF255443, 0xFFFFF4C9),
-    "kodak_kodachrome_64" to film(0xFF1D5C95, 0xFFD8B890, 0xFF8C3D2A, 0xFF662A1D, 0xFFFFD596),
-    "fujifilm_provia_100f" to film(0xFF3E8AC6, 0xFFD8E6E2, 0xFF5A7C56, 0xFF446343, 0xFFFBF4D2),
-    "fujifilm_velvia_100" to film(0xFF1168AE, 0xFFDCE4C6, 0xFF1F7A3C, 0xFF14562B, 0xFFFFEE72),
+    "kodak_ektachrome_100" to film(0xFF8DA7B7, 0xFFD2C8B6, 0xFFD1CAB6, 0xFF848157, 0xFF65633B),
+    "kodak_kodachrome_64" to film(0xFF8DA6AC, 0xFFC9BEB0, 0xFFC7C1B1, 0xFF81815C, 0xFF636640),
+    "fujifilm_provia_100f" to film(0xFF90ACBD, 0xFFDAD0C3, 0xFFD5D1C2, 0xFF82845E, 0xFF5F6343),
+    "fujifilm_velvia_100" to film(0xFF94B2C5, 0xFFD8D0BF, 0xFFD2D0BF, 0xFF858651, 0xFF606232),
     // ---- cinema ----
-    "kodak_vision3_50d" to film(0xFF6DA7C8, 0xFFE9DCC0, 0xFF77805D, 0xFF5D6649, 0xFFF9EBC4),
-    "kodak_vision3_200t" to film(0xFF5B96C2, 0xFFCBDBDF, 0xFF5F7D6C, 0xFF496255, 0xFFE9E4D2),
-    "kodak_vision3_250d" to film(0xFF6BA2C4, 0xFFEADABB, 0xFF7C855F, 0xFF636B4B, 0xFFF8EAC2),
-    "kodak_vision3_500t" to film(0xFF2D6F90, 0xFFD9A26E, 0xFF2F5C58, 0xFF214440, 0xFFFFAE5C),
-    "cinestill_800t" to film(0xFF14425F, 0xFFC94E3C, 0xFF1C4A55, 0xFF10303C, 0xFFFF6A4D),
+    "kodak_vision3_50d" to film(0xFF81ABC2, 0xFFCDC7B2, 0xFFCDC9AD, 0xFF807E51, 0xFF605F39),
+    "kodak_vision3_200t" to film(0xFF88A9BE, 0xFFC8C5AF, 0xFFCAC7AA, 0xFF827D4A, 0xFF645E32),
+    "kodak_vision3_250d" to film(0xFF7FA9BD, 0xFFCAC3B0, 0xFFCBC6AC, 0xFF807C4E, 0xFF615D35),
+    "kodak_vision3_500t" to film(0xFF8AAABD, 0xFFC8C3B1, 0xFFCAC6AC, 0xFF817B4C, 0xFF635C34),
+    "cinestill_800t" to film(0xFFAAC5CF, 0xFFE4DFD9, 0xFFDBDBD8, 0xFF847B4C, 0xFF635C34),
     // ---- black & white ----
-    "kodak_tri_x_400" to film(0xFF9E9E9E, 0xFFDAD9D6, 0xFF6F6F6F, 0xFF4A4A4A, 0xFFF2F2F2),
-    "kodak_tmax_100" to film(0xFFA8A8A8, 0xFFE6E6E6, 0xFF7E7E7E, 0xFF5C5C5C, 0xFFF5F5F5),
-    "fujifilm_neopan_acros_100_ii" to film(0xFF8C8C8C, 0xFFE0E0E0, 0xFF666666, 0xFF3E3E3E, 0xFFF7F7F7),
-    "ilford_hp5_plus_400" to film(0xFF9A9894, 0xFFDDD9D0, 0xFF6E6A63, 0xFF4A4640, 0xFFF0EBE0),
+    "kodak_tri_x_400" to film(0xFFD7D7D7, 0xFFDADADA, 0xFFDADBDB, 0xFF979797, 0xFF616161),
+    "kodak_tmax_100" to film(0xFFD6D7D7, 0xFFD9D9D9, 0xFFDADADA, 0xFF939393, 0xFF5B5B5B),
+    "fujifilm_neopan_acros_100_ii" to film(0xFFD5D5D5, 0xFFDBDBDB, 0xFFDCDCDC, 0xFFA9A9A9, 0xFF727272),
+    "ilford_hp5_plus_400" to film(0xFFD6D6D6, 0xFFDBDBDB, 0xFFDCDCDC, 0xFFAAAAAA, 0xFF6A6A6A),
     // ---- papers & print stocks ----
     "kodak_endura_premier" to paper(0xFF89B4CC, 0xFFEFE3CB, 0xFF8A8B62, 0xFF6E6F4C, 0xFFFBF0CE),
     "kodak_portra_endura" to paper(0xFF9DBBC4, 0xFFF0DEC2, 0xFFA38F6B, 0xFF8A6F4B, 0xFFFDE6BE),

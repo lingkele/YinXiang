@@ -115,6 +115,8 @@ fun baseDelta(
     val o = JSONObject()
     o.put("film_stock", film.id)
     o.put("print_stock", paper.id)
+    // Slides are already positives: skip negative-to-paper printing (desktop policy).
+    o.put("scan_film", isReversalFilm(film.id))
     o.put("product_defaults", true)
     o.put("input_color_space", "sRGB")
     o.put("input_cctf_decoding", true)
@@ -324,9 +326,14 @@ class EditorController(private val app: Context) {
         if (cur.film.id == stock.id) return
         if (!editable(cur.phase) || cur.cropMode) return
         val before = captureState()
-        _ui.update { it.copy(film = stock, info = "渲染中…", notice = "") }
-        prefs.saveFilmPaper(stock.id, cur.paper.id)
-        enqueueLive(mapOf("film_stock" to stock.id))
+        val paper = pairedPaper(stock.id, cur.paper)
+        _ui.update { it.copy(film = stock, paper = paper, info = "渲染中…", notice = "") }
+        prefs.saveFilmPaper(stock.id, paper.id)
+        val delta = LinkedHashMap<String, Any>()
+        delta["film_stock"] = stock.id
+        delta["scan_film"] = isReversalFilm(stock.id)
+        if (paper.id != cur.paper.id) delta["print_stock"] = paper.id
+        enqueueLive(delta)
         pushSnapshot(before)
     }
 
@@ -431,7 +438,10 @@ class EditorController(private val app: Context) {
             val spec = schema.byName[n] ?: continue
             delta[n] = spec.default
         }
-        if (cur.film.id != film.id) delta["film_stock"] = film.id
+        if (cur.film.id != film.id) {
+            delta["film_stock"] = film.id
+            delta["scan_film"] = false
+        }
         if (cur.paper.id != paper.id) delta["print_stock"] = paper.id
         val resetGeom = cur.geometry != Geometry()
         if (resetGeom) delta.putAll(Geometry().engineDelta())
@@ -667,7 +677,10 @@ class EditorController(private val app: Context) {
         val delta = LinkedHashMap<String, Any>()
         val film = FILMS.firstOrNull { it.id == target.filmId } ?: FILMS[1]
         val paper = PAPERS.firstOrNull { it.id == target.paperId } ?: PAPERS[1]
-        if (film.id != cur.film.id) delta["film_stock"] = film.id
+        if (film.id != cur.film.id) {
+            delta["film_stock"] = film.id
+            delta["scan_film"] = isReversalFilm(film.id)
+        }
         if (paper.id != cur.paper.id) delta["print_stock"] = paper.id
         if (film.id != cur.film.id || paper.id != cur.paper.id) {
             prefs.saveFilmPaper(film.id, paper.id)
