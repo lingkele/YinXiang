@@ -1,12 +1,15 @@
 package app.yinxiang.darkroom
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -43,8 +45,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -255,22 +259,28 @@ private fun GeometryPanel(
         )
     }
     Column(Modifier.padding(top = 10.dp)) {
+        val adjusted = kotlin.math.abs(uiAngle) >= 0.05
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "旋转微调",
                 fontSize = 13.sp,
-                fontWeight = if (uiAngle != 0.0) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = if (adjusted) FontWeight.SemiBold else FontWeight.Normal,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.45f),
                 modifier = Modifier.weight(1f),
             )
             Text(
                 "%+.1f°".format(uiAngle),
                 fontSize = 12.sp,
-                fontWeight = if (uiAngle != 0.0) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (uiAngle != 0.0) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (adjusted) FontWeight.SemiBold else FontWeight.Medium,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = when {
+                    !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                    adjusted -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
             )
         }
-        Slider(
+        DarkSlider(
             value = uiAngle.toFloat().coerceIn(-45f, 45f),
             valueRange = -45f..45f,
             onValueChange = { v ->
@@ -285,7 +295,10 @@ private fun GeometryPanel(
                 onStraightenCommit(v)
             },
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
+            overridden = adjusted,
+            origin = 0f,
+            defaultValue = 0f,
+            modifier = Modifier.padding(top = 2.dp),
         )
     }
     Row(
@@ -407,27 +420,59 @@ private fun SliderRow(
 ) {
     var lastDrag by remember(c.name) { mutableStateOf<Double?>(null) }
     val t = valueToSlider(value, spec, c)
-    Column(Modifier.padding(bottom = 2.dp)) {
+    val cs = MaterialTheme.colorScheme
+    val min = spec.min ?: 0.0
+    val max = spec.max ?: 1.0
+    val defT = valueToSlider((spec.default as? Number)?.toDouble() ?: 0.0, spec, c)
+    // Bipolar ranges fill outward from zero; the log exposure control (stored as a
+    // linear factor) fills outward from its neutral 0 EV position; others fill from the left.
+    val origin = when {
+        c.log -> valueToSlider(1.0, spec, c)
+        min < 0.0 && max > 0.0 -> valueToSlider(0.0, spec, c)
+        else -> null
+    }
+    val valueColor by animateColorAsState(
+        if (overridden) cs.primary else cs.onSurfaceVariant,
+        label = "sliderValueColor",
+    )
+    Column(Modifier.padding(bottom = 6.dp, top = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 c.label,
                 fontSize = 13.sp,
                 fontWeight = if (overridden) FontWeight.SemiBold else FontWeight.Normal,
+                color = cs.onSurface.copy(alpha = if (enabled) 1f else 0.45f),
                 modifier = Modifier.weight(1f),
             )
             if (spec.live) {
-                Tag("实时", Modifier.padding(end = 6.dp), color = MaterialTheme.colorScheme.secondary)
+                Tag("实时", Modifier.padding(end = 6.dp), color = cs.secondary)
             }
+            // Tapping an adjusted value snaps the control back to its schema default.
+            val canReset = overridden && enabled
             Text(
                 c.format(value),
                 fontSize = 12.sp,
-                fontWeight = if (overridden) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (overridden) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (overridden) FontWeight.SemiBold else FontWeight.Medium,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = if (enabled) valueColor else cs.onSurface.copy(alpha = 0.35f),
+                modifier = Modifier
+                    .padding(horizontal = 2.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .then(
+                        if (canReset) Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Button,
+                            onClickLabel = "恢复默认",
+                            onClick = { onCommit(c.name, spec.default) },
+                        ) else Modifier
+                    )
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
             )
         }
-        Slider(
+        DarkSlider(
             value = t,
+            valueRange = 0f..1f,
             onValueChange = { nt ->
                 val nv = sliderToValue(nt, spec, c)
                 if (lastDrag == null) onBeginEdit()
@@ -440,7 +485,11 @@ private fun SliderRow(
                 onCommit(c.name, v)
             },
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth(),
+            overridden = overridden,
+            origin = origin,
+            defaultValue = defT,
+            contentDescription = c.label,
+            modifier = Modifier.padding(top = 1.dp),
         )
     }
 }

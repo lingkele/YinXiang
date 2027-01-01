@@ -1,9 +1,14 @@
 package app.yinxiang.darkroom
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,16 +26,34 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 /** Round tonal icon button for undo/redo, share, view and other secondary actions. */
 @Composable
@@ -224,4 +247,192 @@ fun tierName(tier: String): String = when (tier) {
     "preview" -> "标准"
     "full" -> "高清"
     else -> tier
+}
+
+/**
+ * Slim darkroom slider replacing the chunky default Material one:
+ *  - 3dp track that grows slightly under the finger, with a soft amber halo while scrubbing;
+ *  - ivory knob + muted fill at the schema default, amber knob + amber fill once adjusted,
+ *    so "touched vs untouched" reads at a glance;
+ *  - bipolar ranges (min < 0 < max) fill outward from zero instead of from the left edge;
+ *  - a tiny notch below the track marks where the default value sits;
+ *  - taps jump to the tapped position, horizontal drags scrub absolutely, and vertical
+ *    drags are left to the parent scroll container.
+ */
+@Composable
+fun DarkSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+    valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
+    enabled: Boolean = true,
+    overridden: Boolean = true,
+    origin: Float? = null,
+    defaultValue: Float? = null,
+    contentDescription: String? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    var pressed by remember { mutableStateOf(false) }
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    val currentOnFinished by rememberUpdatedState(onValueChangeFinished)
+
+    val span = (valueRange.endInclusive - valueRange.start).let { if (it > 0f) it else 1f }
+    val fraction = ((value - valueRange.start) / span).coerceIn(0f, 1f)
+    val originFraction = origin?.let { ((it - valueRange.start) / span).coerceIn(0f, 1f) } ?: 0f
+    val defaultFraction = defaultValue?.let { ((it - valueRange.start) / span).coerceIn(0f, 1f) }
+
+    val active by animateFloatAsState(
+        if (pressed && enabled) 1f else 0f,
+        tween(140),
+        label = "sliderPressed",
+    )
+    val accent by animateColorAsState(
+        if (overridden) cs.primary else cs.onSurface,
+        tween(180),
+        label = "sliderAccent",
+    )
+    val fillColor by animateColorAsState(
+        if (overridden) cs.primary else cs.onSurface.copy(alpha = 0.55f),
+        tween(180),
+        label = "sliderFill",
+    )
+    val trackColor = cs.onSurface.copy(alpha = 0.13f)
+    val notchColor = cs.onSurfaceVariant.copy(alpha = 0.8f)
+
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(32.dp)
+            .then(
+                if (enabled) {
+                    Modifier.pointerInput(enabled, valueRange.start, valueRange.endInclusive) {
+                        val pad = 10.dp.toPx()
+                        val usable = (size.width - 2 * pad).coerceAtLeast(1f)
+                        fun valueAt(x: Float): Float =
+                            valueRange.start + ((x - pad) / usable).coerceIn(0f, 1f) * span
+                        val slop = viewConfiguration.touchSlop
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val startX = down.position.x
+                            val startY = down.position.y
+                            var decided = false
+                            var scrubbing = false
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    if (!decided) {
+                                        // A plain tap on the track jumps straight to that position.
+                                        currentOnValueChange(valueAt(startX))
+                                        currentOnFinished()
+                                    }
+                                    break
+                                }
+                                if (!decided) {
+                                    val dx = change.position.x - startX
+                                    val dy = change.position.y - startY
+                                    if (abs(dx) > slop && abs(dx) >= abs(dy)) {
+                                        decided = true
+                                        scrubbing = true
+                                        pressed = true
+                                    } else if (abs(dy) > slop) {
+                                        decided = true // vertical gesture: leave it to the scroll container
+                                        break
+                                    }
+                                }
+                                if (scrubbing) {
+                                    change.consume()
+                                    currentOnValueChange(valueAt(change.position.x))
+                                }
+                            }
+                            if (scrubbing) {
+                                pressed = false
+                                currentOnFinished()
+                            }
+                        }
+                    }
+                } else {
+                    Modifier
+                }
+            )
+            .semantics {
+                contentDescription?.let { this.contentDescription = it }
+                progressBarRangeInfo = ProgressBarRangeInfo(value, valueRange)
+                if (enabled) {
+                    setProgress { target ->
+                        currentOnValueChange(target.coerceIn(valueRange.start, valueRange.endInclusive))
+                        currentOnFinished()
+                        true
+                    }
+                }
+            }
+    ) {
+        Canvas(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer { alpha = if (enabled) 1f else 0.35f }
+        ) {
+            val pad = 10.dp.toPx()
+            val usable = (size.width - 2 * pad).coerceAtLeast(1f)
+            val cy = size.height / 2f
+            fun xOf(f: Float) = pad + usable * f
+            val trackH = (3f + active).dp.toPx()
+            val corner = CornerRadius(trackH / 2f)
+
+            // Inactive track.
+            drawRoundRect(
+                color = trackColor,
+                topLeft = Offset(pad, cy - trackH / 2f),
+                size = Size(usable, trackH),
+                cornerRadius = corner,
+            )
+            // Active fill, from zero for bipolar ranges, from the left edge otherwise.
+            val from = xOf(originFraction)
+            val to = xOf(fraction)
+            val left = min(from, to)
+            val right = max(from, to)
+            if (right - left > 0.5f) {
+                drawRoundRect(
+                    color = fillColor,
+                    topLeft = Offset(left, cy - trackH / 2f),
+                    size = Size(right - left, trackH),
+                    cornerRadius = corner,
+                )
+            }
+            // Default-position notch below the track (only while the value is adjusted).
+            if (defaultFraction != null && overridden && abs(defaultFraction - fraction) > 0.03f) {
+                val nx = xOf(defaultFraction)
+                val top = cy + trackH / 2f + 3.dp.toPx()
+                drawLine(
+                    color = notchColor,
+                    start = Offset(nx, top),
+                    end = Offset(nx, top + 3.5.dp.toPx()),
+                    strokeWidth = 2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
+            // Thumb: soft halo while scrubbing, dark seat ring, coloured knob with a dial hole.
+            val tx = xOf(fraction)
+            if (active > 0.01f) {
+                drawCircle(
+                    color = accent.copy(alpha = 0.18f * active),
+                    radius = 16.dp.toPx(),
+                    center = Offset(tx, cy),
+                )
+            }
+            val radius = 8.dp.toPx() * (1f + 0.14f * active)
+            drawCircle(
+                color = Color(0x59000000),
+                radius = radius + 1.5.dp.toPx(),
+                center = Offset(tx, cy),
+            )
+            drawCircle(color = accent, radius = radius, center = Offset(tx, cy))
+            drawCircle(
+                color = cs.surfaceContainer,
+                radius = radius * 0.27f,
+                center = Offset(tx, cy),
+            )
+        }
+    }
 }
