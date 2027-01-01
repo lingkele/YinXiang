@@ -332,3 +332,9 @@
     - 关于页：版本/源码链接/README 声明/致谢/修改说明排版正常；GPL 对话框全文可读；点击源码链接弹出 MIUI「印相 想要打开 GitHub，是否允许？」（intent 正确），返回键关闭关于页回到编辑器且 tab 状态保留。
     - 干净安装冒烟：`pm clear` 后启动正常出示例场景首帧。
   - **未验证/遗留**：`SOURCE_URL`（`AboutScreen.kt` 中 `https://github.com/YinXiangApp/YinXiang`）为占位地址，公开分发前必须替换为真实公开仓库并推送 `v1.0.0` tag；release 未在 15 Ultra / MuMu 回归（M5）；未开启 v3 签名与 Play App Signing；旧 debug 包 `com.spektralab.android` 已从测试机卸载，新包名不迁移旧状态；`keystore` 与 `keystore.properties` 需用户离线备份；编译告警（TabRow/Slider deprecated、冗余转换/Elvis、恒真条件）仍在，未阻塞构建。
+
+- **M4 发布补充（2027-01-02，源码公开推送）**：
+  - **仓库**：<https://github.com/lingkele/YinXiang>（公开，默认分支 `main`），首个提交 `cc6dfe0`（162 个文件，工作区 24 MB），`a3b25e6` 修正 `gradlew`/`build_native.sh` 可执行位；附注 `v1.0.0` 标签。`git ls-remote` 与 GitHub API 核对：`private=false`、`default_branch=main`、tags=`[v1.0.0]`、根目录含 `.gitattributes/.gitignore/LICENSE/NOTICES.md/README.md/android/docs/licenses`，页面 README 与 GPL-3.0 识别正常。
+  - **仓库内容边界**：入库 `android/`（含 `app/src/main/assets/engine` 引擎资源 94 个文件、`jniLibs` 两个 ABI 的已 strip 原生库、`testdata/` 3 张合成测试图、Gradle wrapper）、`licenses/`、`docs/`、`README.md`、`NOTICES.md`、`LICENSE`、`.gitattributes`（文本 LF、`.bat` CRLF、二进制标记）；不入库 `upstream/`、`tools/glslang/`、`dist/`、`android/out/`、`android/build|app/build|.gradle|.kotlin`、`local.properties`、`android/keystore*`、`.workbuddy/`（均已写入 `.gitignore`，README 说明如何获取/生成）。
+  - **占位地址落地**：`AboutScreen.kt` 的 `SOURCE_URL` 由 `YinXiangApp/YinXiang` 改为 `https://github.com/lingkele/YinXiang`；README 增补源码仓库/标签说明、上游与 glslang 获取步骤、入/不入库目录说明。
+  - **重建 release**：因 `SOURCE_URL` 变更重建 APK：`dist/YinXiang-1.0.0-release.apk` = 21,321,468 字节，SHA-256 `9ec333d4f582fd15d88bf9d6802bc3b322e56c924fa6cc52eff91ef8b7a523e2`，`apksigner verify` 通过（v2），与仓库 `v1.0.0` 标签对应；已验证真机安装后关于页“对应源码”显示新地址且可点击。
