@@ -365,3 +365,11 @@
 - 缩略图色调校准：debug-only `CalibrateActivity`（`app/src/debug/...`）用真实引擎渲染与缩略图同一构图的合成场景（720×540，固定曝光 `auto_exposure=false`，配对相纸），逐片采样天空顶/天空底（渐变线性外推）/太阳/远山/草地，22 款胶片 `STOCK_LOOKS` 全部替换为实测色（如 Portra 400 `#7FB0C8 #D4C7B4 #D4C9AE #827B4A #605A2F`，Velvia 100 `#94B2C5 #D8D0BF #D2D0BF #858651 #606232`，Tri-X `#D7D7D7 #DADADA #DADBDB #979797 #616161`）。校准数据归档 `docs/film-swatch-calibration.json`（联系表 `android/out/ui_44_film_render_sheet.png`）。相纸 9 款缩略图未动。
 - 真机验证（小米 17 Pro Max）：debug 与 release 均验证选 Ektachrome 成片正常+相纸禁用提示、选 Tri-X/T-Max 自动切 Multigrade 且黑白成片正常、切回 Portra 400 相纸自动回 Portra Endura；截图 ui_39..ui_44、m5_04..m5_06。
 - release 重建：dist/YinXiang-1.0.0-release.apk 21,551,040 字节，SHA-256 8d66a61c1a00dec2bbbbb8007a9c82cb391f577d893b341adf9ee111360e1989（SHA256SUMS.txt / README 已同步），apksigner v2 通过；debug 包已卸载、release 已清数据回默认。
+
+## 9 款相纸缩略图按真实成片校准
+
+- `CalibrateActivity` 新增 `--es mode papers`（`runPapers()`）：同一合成场景 720×540、固定曝光 `auto_exposure=false`、preview 档，逐款相纸渲染并采样天空顶/天空底/太阳/远山/草地；8 款彩纸/影院纸统一用参考胶片 Portra 400，黑白纸 Multigrade IV RC 用 Tri-X 400（与编辑器的黑白片配对规则一致）。
+- 交叉验证：Portra 400 + Portra Endura 采样 `#7FB0C8 #D4C7B4 #D4C9AE #827B4A #605A2F`，与胶片校准中 Portra 400 完全一致。
+- `StockChip.kt` 9 条 `paper(...)` 全部替换为实测色，例如 Endura Premier `#85C1DC #E1D3C4 #D9D3BD #867D3B #575222`、Supra Endura `#81B1C5 #DAC9AF #D9CCA9 #837B44 #5E5827`、Ultra Endura `#8AB9CD #CFC2BC #CBC2B6 #8A6F35 #5E481D`、Vision 2383 `#86ACBB #DBC3AB #D9C6A6 #827B4A #5A5A2A`、Vision Premier 2393 `#80ABBE #DAC4AD #D8C6A6 #7D7543 #565423`、Multigrade IV RC `#D7D7D7 #DADADA #DADBDB #979797 #616161`。原始数据归档 `docs/paper-swatch-calibration.json`，成片联系表 `android/out/ui_45_paper_render_sheet.png`。
+- 真机 560b1a11：debug 与 release 均横滚检查全部 9 张相纸卡片、点选 Vision Premier 2393 后标题与预览更新正常；截图 ui_45..ui_48、m5_07_release_paper.png。
+- release 重建：dist/YinXiang-1.0.0-release.apk 21,551,040 字节，SHA-256 b8a33a3392ee6dbc873230664dfdd5ba44f5d50e3b1c0f0f1030fc7cb6b97133（SHA256SUMS.txt / README 已同步），apksigner v2 通过；debug 包已卸载、release 清数据回默认。

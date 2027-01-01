@@ -71,8 +71,9 @@ private fun paper(
 ) = StockLook(StockFrame.Paper, Color(skyTop), Color(skyBottom), Color(hill), Color(ground), Color(sun))
 
 private val STOCK_LOOKS: Map<String, StockLook> = mapOf(
-    // Film looks below are sampled from the engine's own renders of this same
-    // swatch scene (fixed exposure, paired print stock) — see
+    // Both film and paper looks are sampled from the engine's own renders of this
+    // same swatch scene (fixed exposure): films on their paired print stock, papers
+    // with Portra 400 (Tri-X 400 for the B&W paper) — see
     // app/src/debug/.../CalibrateActivity.kt. They track real output, not guesses.
     // ---- colour negative ----
     "kodak_portra_160" to film(0xFF83B2C9, 0xFFD2C6B6, 0xFFD1C9B0, 0xFF857A4B, 0xFF615A35),
@@ -101,15 +102,15 @@ private val STOCK_LOOKS: Map<String, StockLook> = mapOf(
     "fujifilm_neopan_acros_100_ii" to film(0xFFD5D5D5, 0xFFDBDBDB, 0xFFDCDCDC, 0xFFA9A9A9, 0xFF727272),
     "ilford_hp5_plus_400" to film(0xFFD6D6D6, 0xFFDBDBDB, 0xFFDCDCDC, 0xFFAAAAAA, 0xFF6A6A6A),
     // ---- papers & print stocks ----
-    "kodak_endura_premier" to paper(0xFF89B4CC, 0xFFEFE3CB, 0xFF8A8B62, 0xFF6E6F4C, 0xFFFBF0CE),
-    "kodak_portra_endura" to paper(0xFF9DBBC4, 0xFFF0DEC2, 0xFFA38F6B, 0xFF8A6F4B, 0xFFFDE6BE),
-    "kodak_supra_endura" to paper(0xFF3E87BC, 0xFFE3D6B8, 0xFF8E5F3E, 0xFF6E4429, 0xFFFFDCA0),
-    "kodak_ultra_endura" to paper(0xFF4291D0, 0xFFE9E0C0, 0xFF4F8A4F, 0xFF36673A, 0xFFFFEC9E),
-    "kodak_ektacolor_edge" to paper(0xFF7FAEC9, 0xFFE9E1CE, 0xFF7C8360, 0xFF5F6649, 0xFFF9EFD0),
-    "fujifilm_crystal_archive_typeii" to paper(0xFF63A5CE, 0xFFDCEAF0, 0xFF5F8873, 0xFF456A58, 0xFFF8F6E6),
-    "kodak_2383" to paper(0xFF2B6F8E, 0xFFD8A56E, 0xFF30564C, 0xFF1F3C36, 0xFFFFB066),
-    "kodak_2393" to paper(0xFF174A6B, 0xFFC47F4D, 0xFF1C3E3B, 0xFF102A28, 0xFFFF9E4F),
-    "ilford_multigrade_iv_rc" to paper(0xFF9B9B9B, 0xFFE2E2E2, 0xFF737373, 0xFF4A4A4A, 0xFFF4F4F4),
+    "kodak_endura_premier" to paper(0xFF85C1DC, 0xFFE1D3C4, 0xFFD9D3BD, 0xFF867D3B, 0xFF575222),
+    "kodak_portra_endura" to paper(0xFF7FB0C8, 0xFFD4C7B4, 0xFFD4C9AE, 0xFF827B4A, 0xFF605A2F),
+    "kodak_supra_endura" to paper(0xFF81B1C5, 0xFFDAC9AF, 0xFFD9CCA9, 0xFF837B44, 0xFF5E5827),
+    "kodak_ultra_endura" to paper(0xFF8AB9CD, 0xFFCFC2BC, 0xFFCBC2B6, 0xFF8A6F35, 0xFF5E481D),
+    "kodak_ektacolor_edge" to paper(0xFF84B9CF, 0xFFDACEBB, 0xFFD4CEB5, 0xFF857F44, 0xFF5D572C),
+    "fujifilm_crystal_archive_typeii" to paper(0xFF83B2C2, 0xFFDACAAF, 0xFFD8CCAB, 0xFF82804D, 0xFF5C5D2F),
+    "kodak_2383" to paper(0xFF86ACBB, 0xFFDBC3AB, 0xFFD9C6A6, 0xFF827B4A, 0xFF5A5A2A),
+    "kodak_2393" to paper(0xFF80ABBE, 0xFFDAC4AD, 0xFFD8C6A6, 0xFF7D7543, 0xFF565423),
+    "ilford_multigrade_iv_rc" to paper(0xFFD7D7D7, 0xFFDADADA, 0xFFDADBDB, 0xFF979797, 0xFF616161),
 )
 
 /** Small framed sample picture: a perforated film frame, or a white-bordered print. */

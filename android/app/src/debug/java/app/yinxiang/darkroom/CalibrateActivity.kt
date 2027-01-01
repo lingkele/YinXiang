@@ -194,8 +194,93 @@ class CalibrateActivity : Activity() {
         runCatching { NativeEngine.nativeDestroy() }
     }
 
+    /** Pair a paper with the film it is actually used with in the editor. */
+    private fun paperRefFilm(paperId: String): Stock =
+        if (paperId == BW_PAPER_ID) FILMS.first { it.id == "kodak_tri_x_400" }
+        else FILMS.first { it.id == "kodak_portra_400" }
+
+    /** Calibrate the 9 print stocks: same scene, fixed exposure, reference film per paper. */
+    private fun runPapers() {
+        val resDir = ensureEngineDir()
+        val created = JSONObject(NativeEngine.nativeCreate(resDir))
+        if (!created.optBoolean("ok")) {
+            File(filesDir, "calib_error.txt").writeText("create failed: $created")
+            return
+        }
+        val w = 720
+        val h = 540
+        val scene = sceneBitmap(w, h)
+        val buf = toRgba(scene)
+        val outDir = File(filesDir, "calib_papers").apply { mkdirs() }
+        File(outDir, "_input.png").outputStream().use { scene.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+        val skyTopBox = Box(0.04, 0.22, 0.03, 0.09)
+        val skyLowBox = Box(0.03, 0.14, 0.48, 0.56)
+        val sunBox = Box(0.695, 0.705, 0.335, 0.345)
+        val hillBox = Box(0.48, 0.58, 0.655, 0.695)
+        val groundBox = Box(0.40, 0.60, 0.86, 0.94)
+        val tTop = ((0.03 + 0.09) / 2) / 0.64
+        val tLow = ((0.48 + 0.56) / 2) / 0.64
+
+        val arr = JSONArray()
+        for (paper in PAPERS) {
+            val film = paperRefFilm(paper.id)
+            val t0 = System.nanoTime()
+            val delta = JSONObject(baseDelta(film, paper)).put("auto_exposure", false)
+            val reply = JSONObject(NativeEngine.nativeOpen(buf, w, h, delta.toString()))
+            if (!reply.optBoolean("ok")) {
+                arr.put(JSONObject().put("id", paper.id).put("error", reply.optString("error")))
+                continue
+            }
+            val sid = reply.getInt("session")
+            val bytes = NativeEngine.nativeRender(sid, renderTier)
+            if (bytes == null) {
+                Log.e(tag, "render ${paper.id} failed: ${NativeEngine.nativeLastError()}")
+                arr.put(JSONObject().put("id", paper.id).put("error", NativeEngine.nativeLastError()))
+                runCatching { NativeEngine.nativeClose(sid) }
+                continue
+            }
+            val meta = JSONObject(NativeEngine.nativeLastResult(sid))
+            val rw = meta.optInt("width", w)
+            val rh = meta.optInt("height", h)
+            val bmp = Bitmap.createBitmap(rw, rh, Bitmap.Config.ARGB_8888)
+            bmp.copyPixelsFromBuffer(ByteBuffer.wrap(bytes))
+            File(outDir, "${paper.id}.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+            val mTop = mean(bytes, rw, rh, skyTopBox)
+            val mLow = mean(bytes, rw, rh, skyLowBox)
+            val mSun = mean(bytes, rw, rh, sunBox)
+            val mHill = mean(bytes, rw, rh, hillBox)
+            val mGround = mean(bytes, rw, rh, groundBox)
+            val k = tLow - tTop
+            val skyTop = DoubleArray(3) { i -> mTop[i] - (mLow[i] - mTop[i]) * tTop / k }
+            val skyBottom = DoubleArray(3) { i -> mLow[i] + (mLow[i] - mTop[i]) * (1.0 - tLow) / k }
+            val ms = (System.nanoTime() - t0) / 1e6
+            val obj = JSONObject()
+                .put("id", paper.id)
+                .put("name", paper.label)
+                .put("film", film.id)
+                .put("w", rw).put("h", rh)
+                .put("ms", ms)
+                .put("skyTop", hex(skyTop))
+                .put("skyBottom", hex(skyBottom))
+                .put("sun", hex(mSun))
+                .put("hill", hex(mHill))
+                .put("ground", hex(mGround))
+                .put("rawTop", hex(mTop)).put("rawLow", hex(mLow))
+                .put("elapsed", meta.optDouble("elapsed_ms"))
+            arr.put(obj)
+            Log.i(tag, "paper ${paper.id} (${film.id}) -> skyTop=${obj.getString("skyTop")} low=${obj.getString("skyBottom")} sun=${obj.getString("sun")} hill=${obj.getString("hill")} ground=${obj.getString("ground")} ${ms.toInt()}ms")
+            runCatching { NativeEngine.nativeClose(sid) }
+        }
+        runCatching { NativeEngine.nativeDestroy() }
+        File(filesDir, "calib_papers.json").writeText(JSONObject().put("papers", arr).toString(2))
+        Log.i(tag, "ALL DONE ${arr.length()} papers")
+    }
+
     private fun run() {
         if (intent?.hasExtra("film") == true) { probe(); return }
+        if (intent?.getStringExtra("mode") == "papers") { runPapers(); return }
         val resDir = ensureEngineDir()
         val created = JSONObject(NativeEngine.nativeCreate(resDir))
         if (!created.optBoolean("ok")) {
