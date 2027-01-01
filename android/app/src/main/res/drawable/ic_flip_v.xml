@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- dashed mirror axis -->
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:pathData="M3,12 H5.5 M8.25,12 H11.75 M14.5,12 H17 M19.5,12 H21" />
+    <!-- outlined top half -->
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round"
+        android:pathData="M7,9.5 L12,4 L17,9.5 Z" />
+    <!-- filled bottom half -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7,14.5 L12,20 L17,14.5 Z" />
+</vector>

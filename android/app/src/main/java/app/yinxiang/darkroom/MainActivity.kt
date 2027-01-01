@@ -10,36 +10,79 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.*
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 data class Stock(val id: String, val label: String)
 
@@ -87,7 +130,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         controller = EditorController(applicationContext)
         controller.start()
-        setContent { MaterialTheme { App(controller) } }
+        setContent { YinXiangTheme { App(controller) } }
         handleIntent(intent)
     }
 
@@ -118,13 +161,15 @@ private fun shareExport(ctx: Context, exp: ExportResult) {
     runCatching { ctx.startActivity(Intent.createChooser(send, "分享成片")) }
 }
 
+private enum class Screen { Editor, History, About }
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun App(controller: EditorController) {
     val ctx = LocalContext.current
     val ui by controller.ui.collectAsState()
+    var screen by remember { mutableStateOf(Screen.Editor) }
     var showExport by remember { mutableStateOf(false) }
-    var showHistory by remember { mutableStateOf(false) }
-    var showAbout by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var cropAspectLabel by remember { mutableStateOf("自由") }
     val cropAspect: Double? = CROP_ASPECTS.firstOrNull { it.first == cropAspectLabel }?.second
@@ -145,47 +190,142 @@ private fun App(controller: EditorController) {
     LaunchedEffect(ui.cropMode) {
         if (!ui.cropMode) cropAspectLabel = "自由"
     }
-    BackHandler(enabled = showAbout) { showAbout = false }
-    BackHandler(enabled = showHistory) { showHistory = false }
-    BackHandler(enabled = ui.cropMode && !showHistory && !showAbout) { controller.cropCancel() }
+
+    // Saved-export toast row: appears when a new export lands, auto-hides after 8 s.
+    var savedVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(ui.lastExport) {
+        if (ui.lastExport != null) {
+            savedVisible = true
+            delay(8000)
+            savedVisible = false
+        }
+    }
+    // Show the "rendering" badge only when a live render takes noticeably long,
+    // so dragging a slider does not make a chip flicker on every frame.
+    var slowRender by remember { mutableStateOf(false) }
+    LaunchedEffect(ui.phase, bmp) {
+        if (ui.phase == Phase.Rendering && bmp != null) {
+            delay(320)
+            slowRender = true
+        } else {
+            slowRender = false
+        }
+    }
+
+    BackHandler(enabled = screen != Screen.Editor) { screen = Screen.Editor }
+    BackHandler(enabled = screen == Screen.Editor && ui.cropMode) { controller.cropCancel() }
+
+    // ---- header (normal / crop) -------------------------------------------------
+
+    val appLogo: @Composable () -> Unit = {
+        Box(
+            Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0xFF1B1512)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.requiredSize(56.dp),
+            )
+        }
+    }
 
     val header: @Composable () -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            appLogo()
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("印相", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "素材：${ui.sourceLabel}${ui.sourceDims}",
+                    "印相",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp,
+                )
+                Text(
+                    (ui.sourceDims.trim().trimStart('·', ' ').let { if (it.isNotEmpty()) "$it · " else "" }) + ui.sourceLabel,
                     fontSize = 11.sp,
                     maxLines = 1,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(
-                onClick = { showHistory = true },
+            IconAction(
+                icon = painterResource(R.drawable.ic_history),
+                contentDescription = "导出记录",
+                onClick = { screen = Screen.History },
                 enabled = !ui.cropMode && (ui.phase == Phase.Idle || ui.phase == Phase.Rendering),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-            ) { Text("记录", fontSize = 13.sp) }
+                size = 38.dp,
+                iconSize = 18.dp,
+            )
+            Spacer(Modifier.width(8.dp))
             OutlinedButton(
                 onClick = {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 },
                 enabled = !ui.cropMode && (ui.phase == Phase.Idle || ui.phase == Phase.Rendering),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-            ) { Text("选择照片") }
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                modifier = Modifier.height(36.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_photo_library), null, Modifier.size(15.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("选择照片", fontSize = 12.sp)
+            }
         }
-        Text(
-            ui.engine,
-            fontSize = 10.sp,
-            maxLines = 1,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
+
+    val cropHeader: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconAction(
+                icon = painterResource(R.drawable.ic_close),
+                contentDescription = "取消裁剪",
+                onClick = { controller.cropCancel() },
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "调整裁剪",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    if (cropReady) "拖动角点缩放 · 框内移动 · 可选比例" else "准备全帧预览…",
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .clickable { controller.cropApply() },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_check),
+                    contentDescription = "应用裁剪",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+    }
+
+    // ---- preview ----------------------------------------------------------------
 
     val preview: @Composable (Modifier) -> Unit = { m ->
         Box(
-            m.clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center
+            m
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF0A0908)),
+            contentAlignment = Alignment.Center,
         ) {
             val shown = if (compareShown) ui.originalBmp else bmp
             if (shown != null) {
@@ -193,48 +333,107 @@ private fun App(controller: EditorController) {
                     bitmap = shown.asImageBitmap(),
                     contentDescription = if (compareShown) "原片" else "冲印预览",
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(if (cropReady) 12.dp else 0.dp),
                 )
             }
-            if (cropReady && bmp != null) {
-                CropOverlay(
-                    geom = ui.cropDraft,
-                    imgW = bmp.width,
-                    imgH = bmp.height,
-                    aspect = cropAspect,
-                    onRect = { controller.cropSetRect(it) },
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            if (ui.phase == Phase.Starting || ui.phase == Phase.Opening ||
-                (ui.phase == Phase.Rendering && bmp == null)
+            if (bmp == null && (
+                    ui.phase == Phase.Starting || ui.phase == Phase.Opening || ui.phase == Phase.Rendering
+                    )
             ) {
-                Text(
-                    when (ui.phase) {
-                        Phase.Opening -> "解码中…"
-                        else -> "渲染中…"
-                    },
-                    fontSize = 12.sp
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(26.dp),
+                        strokeWidth = 2.5.dp,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (ui.phase == Phase.Opening) "解码中…" else "渲染中…",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            AnimatedVisibility(
+                visible = cropReady && bmp != null,
+                enter = fadeIn(tween(220)),
+                exit = fadeOut(tween(140)),
+            ) {
+                if (bmp != null) {
+                    CropOverlay(
+                        geom = ui.cropDraft,
+                        imgW = bmp.width,
+                        imgH = bmp.height,
+                        aspect = cropAspect,
+                        onRect = { controller.cropSetRect(it) },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(12.dp),
+                    )
+                }
+            }
+            // Slow-render badge (only after ~320 ms of continuous rendering).
+            AnimatedVisibility(
+                visible = slowRender && !ui.cropMode,
+                enter = fadeIn(tween(180)),
+                exit = fadeOut(tween(150)),
+                modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+            ) {
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(11.dp),
+                        strokeWidth = 1.5.dp,
+                        color = Color.White,
+                    )
+                    Spacer(Modifier.width(5.dp))
+                    Text("渲染中", color = Color.White, fontSize = 10.sp)
+                }
             }
             if (!ui.cropMode && bmp != null) {
-                Box(
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.Black.copy(alpha = if (ui.phase == Phase.Idle) 0.58f else 0.3f))
-                        .clickable(enabled = ui.phase == Phase.Idle) { controller.enterCrop() }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                val cropEnabled = ui.phase == Phase.Idle
+                Surface(
+                    onClick = { controller.enterCrop() },
+                    enabled = cropEnabled,
+                    shape = RoundedCornerShape(50),
+                    color = Color.Black.copy(alpha = if (cropEnabled) 0.55f else 0.28f),
+                    contentColor = Color.White,
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
                 ) {
-                    Text("裁剪", color = Color.White, fontSize = 12.sp)
+                    Row(
+                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_crop), null, Modifier.size(14.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("裁剪", fontSize = 12.sp)
+                    }
                 }
-                Box(
-                    Modifier
+                val compareBg by animateColorAsState(
+                    if (ui.compareActive) MaterialTheme.colorScheme.primary
+                    else Color.Black.copy(alpha = 0.55f),
+                    label = "compareBg",
+                )
+                val compareFg by animateColorAsState(
+                    if (ui.compareActive) MaterialTheme.colorScheme.onPrimary else Color.White,
+                    label = "compareFg",
+                )
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = compareBg,
+                    contentColor = compareFg,
+                    border = if (ui.compareActive) null else BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+                    modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(Color.Black.copy(alpha = if (ui.compareActive) 0.78f else 0.55f))
+                        .padding(bottom = 10.dp)
                         .pointerInput(Unit) {
                             detectTapGestures(onPress = {
                                 if (!canCompare) return@detectTapGestures
@@ -245,111 +444,177 @@ private fun App(controller: EditorController) {
                                     controller.setCompare(false)
                                 }
                             })
-                        }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        when {
-                            !ui.compareActive -> "按住对比原片"
-                            ui.originalBmp == null -> "原片生成中…"
-                            else -> "原片"
                         },
-                        color = Color.White,
-                        fontSize = 12.sp
-                    )
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(painterResource(R.drawable.ic_compare), null, Modifier.size(15.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            when {
+                                !ui.compareActive -> "按住对比原片"
+                                ui.originalBmp == null -> "原片生成中…"
+                                else -> "原片"
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
                 }
             }
-            if (ui.showDebug && ui.debug.isNotEmpty()) {
+            if (ui.showDebug && (ui.debug.isNotEmpty() || ui.info.isNotEmpty())) {
                 Text(
-                    ui.debug,
+                    listOf(ui.debug, ui.info).filter { it.isNotEmpty() }.joinToString("\n"),
                     fontSize = 9.sp,
                     lineHeight = 12.sp,
                     color = Color.White,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(6.dp)
-                        .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(4.dp))
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                        .padding(8.dp)
+                        .padding(top = if (slowRender && !ui.cropMode) 28.dp else 0.dp)
+                        .widthIn(max = 300.dp)
+                        .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
                 )
             }
             if (ui.phase == Phase.Exporting) {
-                Column(
+                Box(
                     Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.55f))
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .background(Color.Black.copy(alpha = 0.62f)),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        "正在导出 ${(ui.progress * 100).toInt()}%",
-                        color = MaterialTheme.colorScheme.inverseOnSurface,
-                        fontSize = 14.sp
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = { ui.progress },
-                        modifier = Modifier.fillMaxWidth(0.8f)
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        ui.progressStage,
-                        color = MaterialTheme.colorScheme.inverseOnSurface,
-                        fontSize = 11.sp
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    TextButton(onClick = { controller.cancelExport() }) { Text("取消") }
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        tonalElevation = 3.dp,
+                        modifier = Modifier.widthIn(max = 280.dp),
+                    ) {
+                        Column(
+                            Modifier.padding(18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                "正在导出 ${(ui.progress * 100).toInt()}%",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            LinearProgressIndicator(
+                                progress = { ui.progress },
+                                modifier = Modifier.fillMaxWidth(),
+                                strokeCap = StrokeCap.Round,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                ui.progressStage.ifEmpty { "处理中…" },
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            TextButton(onClick = { controller.cancelExport() }) { Text("取消导出") }
+                        }
+                    }
                 }
             }
         }
     }
 
+    // ---- footer (transport row + saved toast) ------------------------------------
+
     val footer: @Composable () -> Unit = {
         if (!ui.cropMode) {
-            Text(ui.info, fontSize = 11.sp, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (ui.notice.isNotEmpty()) {
-                Text(ui.notice, fontSize = 11.sp, color = MaterialTheme.colorScheme.error)
+            AnimatedVisibility(visible = ui.notice.isNotEmpty()) {
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                ) {
+                    Text(
+                        ui.notice,
+                        fontSize = 11.sp,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
             }
-            Spacer(Modifier.height(4.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                OutlinedButton(
+                IconAction(
+                    icon = painterResource(R.drawable.ic_undo),
+                    contentDescription = "撤销",
                     onClick = { controller.undo() },
                     enabled = ui.canUndo && stockEnabled && ui.phase != Phase.Exporting,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                ) { Text("撤销", fontSize = 12.sp) }
-                OutlinedButton(
+                )
+                IconAction(
+                    icon = painterResource(R.drawable.ic_redo),
+                    contentDescription = "重做",
                     onClick = { controller.redo() },
                     enabled = ui.canRedo && stockEnabled && ui.phase != Phase.Exporting,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                ) { Text("重做", fontSize = 12.sp) }
+                )
                 Button(
                     onClick = { showExport = true },
                     enabled = idle && bmp != null,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) { Text("导出到相册", fontSize = 12.sp) }
-                OutlinedButton(
+                    shape = RoundedCornerShape(14.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    modifier = Modifier.weight(1f).height(44.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_export), null, Modifier.size(17.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("导出到相册", fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                IconAction(
+                    icon = painterResource(R.drawable.ic_landscape),
+                    contentDescription = "载入示例场景",
                     onClick = { controller.openScene() },
                     enabled = stockEnabled,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
-                ) { Text("示例场景", fontSize = 12.sp) }
+                )
             }
-            val exp = ui.lastExport
-            if (exp != null) {
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "已保存 ${exp.width}×${exp.height} · ${exp.tier} · ${"%.1f".format(exp.elapsedMs / 1000.0)} s",
-                        fontSize = 11.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = { shareExport(ctx, exp) }) { Text("分享") }
+            AnimatedVisibility(visible = savedVisible && ui.lastExport != null) {
+                val exp = ui.lastExport
+                if (exp != null) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    ) {
+                        Row(
+                            Modifier.padding(start = 12.dp, end = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(painterResource(R.drawable.ic_check), null, Modifier.size(15.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                "已保存 ${exp.width}×${exp.height} · ${tierName(exp.tier)} · ${"%.1f".format(exp.elapsedMs / 1000.0)} s",
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                onClick = { shareExport(ctx, exp) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier.height(32.dp),
+                            ) { Text("分享", fontSize = 12.sp) }
+                            IconButton(
+                                onClick = { savedVisible = false },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(painterResource(R.drawable.ic_close), "关闭", Modifier.size(15.dp))
+                            }
+                        }
+                    }
                 }
             }
         }
     }
+
+    // ---- crop panel -------------------------------------------------------------
 
     val cropPanel: @Composable () -> Unit = {
         CropPanel(
@@ -362,8 +627,6 @@ private fun App(controller: EditorController) {
             onRotate = { controller.cropRotate(it) },
             onFlipH = { controller.cropFlip(true) },
             onFlipV = { controller.cropFlip(false) },
-            onCancel = { controller.cropCancel() },
-            onApply = { controller.cropApply() },
         )
     }
 
@@ -388,58 +651,16 @@ private fun App(controller: EditorController) {
             onStraightenPreview = { controller.previewStraighten(it) },
             onStraightenCommit = { controller.commitStraighten(it) },
             onResetGeometry = { controller.resetGeometry() },
-            onAbout = { showAbout = true },
+            onAbout = { screen = Screen.About },
             modifier = m,
             scrollable = scroll,
         )
     }
 
-    if (showExport) {
-        AlertDialog(
-            onDismissRequest = { showExport = false },
-            title = { Text("导出到相册") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("标准：长边 3400 px，约 1.5–4 s，适合分享。", fontSize = 13.sp)
-                    Button(
-                        onClick = {
-                            showExport = false
-                            controller.export("preview")
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("标准导出（3400 px）") }
-                    Text(
-                        "高清：保留解码分辨率（源图长边上限 4608 px / 1600 万像素），耗时较长，个别情况下会自动降级。",
-                        fontSize = 13.sp
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            showExport = false
-                            controller.export("full")
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("高清导出（原图档）") }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showExport = false }) { Text("取消") }
-            }
-        )
-    }
+    // ---- editor layout ----------------------------------------------------------
 
-    Surface(Modifier.fillMaxSize()) {
-        if (showAbout) {
-            AboutScreen(onBack = { showAbout = false })
-        } else if (showHistory) {
-            HistoryScreen(
-                onBack = { showHistory = false },
-                onReedit = { rec ->
-                    showHistory = false
-                    controller.reopenRecord(rec)
-                },
-            )
-        } else if (landscape) {
-            // Landscape: controls on the left (scrolls as one column), preview fills the right.
+    val editor: @Composable () -> Unit = {
+        if (landscape) {
             Row(
                 Modifier
                     .fillMaxSize()
@@ -452,12 +673,18 @@ private fun App(controller: EditorController) {
                         .verticalScroll(rememberScrollState())
                         .padding(end = 4.dp)
                 ) {
-                    header()
-                    Spacer(Modifier.height(6.dp))
+                    Crossfade(targetState = ui.cropMode, animationSpec = tween(180), label = "headerL") { crop ->
+                        if (crop) cropHeader() else header()
+                    }
+                    Spacer(Modifier.height(8.dp))
                     if (ui.cropMode) {
-                        cropPanel()
+                        Surface(
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { cropPanel() }
                     } else {
-                        footer()
+                        Column(Modifier.fillMaxWidth()) { footer() }
                         Spacer(Modifier.height(8.dp))
                         panel(Modifier.fillMaxWidth(), false)
                     }
@@ -471,40 +698,177 @@ private fun App(controller: EditorController) {
                 )
             }
         } else {
-            // Portrait: preview on top, compact status, tabbed panel docked at the bottom.
-            val panelHeight = (config.screenHeightDp * 0.36f).coerceIn(220f, 340f).dp
+            val panelHeight = (config.screenHeightDp * 0.38f).coerceIn(236f, 360f).dp
             Column(Modifier.fillMaxSize()) {
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .padding(start = 12.dp, end = 12.dp, top = 10.dp)
                 ) {
-                    header()
+                    Crossfade(targetState = ui.cropMode, animationSpec = tween(180), label = "headerP") { crop ->
+                        if (crop) cropHeader() else header()
+                    }
                 }
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(6.dp))
                 preview(
                     Modifier
                         .fillMaxWidth()
                         .weight(1f)
                         .padding(horizontal = 12.dp)
                 )
-                if (ui.cropMode) {
-                    cropPanel()
-                } else {
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                    ) {
-                        footer()
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Crossfade(targetState = ui.cropMode, animationSpec = tween(220), label = "bottom") { crop ->
+                        if (crop) {
+                            cropPanel()
+                        } else {
+                            Column(Modifier.fillMaxWidth()) {
+                                Column(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                ) { footer() }
+                                panel(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .height(panelHeight),
+                                    true,
+                                )
+                            }
+                        }
                     }
-                    panel(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(panelHeight),
-                        true
-                    )
                 }
+            }
+        }
+    }
+
+    // ---- export bottom sheet ----------------------------------------------------
+
+    if (showExport) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showExport = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 28.dp)
+            ) {
+                Text(
+                    "导出到相册",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    "选择导出尺寸，成片保存到相册「印相」文件夹。",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 12.dp),
+                )
+                ExportOption(
+                    icon = painterResource(R.drawable.ic_export),
+                    title = "标准",
+                    badge = "推荐",
+                    desc = "长边 3400 px · 约 1.5–4 秒 · 适合分享与日常保存",
+                    onClick = {
+                        showExport = false
+                        controller.export("preview")
+                    },
+                )
+                Spacer(Modifier.height(10.dp))
+                ExportOption(
+                    icon = painterResource(R.drawable.ic_photo_library),
+                    title = "高清",
+                    badge = "原图档",
+                    desc = "保留解码分辨率（长边上限 4608 px / 1600 万像素）· 耗时较长，个别情况自动降级",
+                    onClick = {
+                        showExport = false
+                        controller.export("full")
+                    },
+                )
+            }
+        }
+    }
+
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        AnimatedContent(
+            targetState = screen,
+            transitionSpec = {
+                val forward = targetState.ordinal > initialState.ordinal
+                if (forward) {
+                    (slideInHorizontally(tween(260)) { it } + fadeIn(tween(200))) togetherWith
+                        (slideOutHorizontally(tween(200)) { -it / 4 } + fadeOut(tween(140)))
+                } else {
+                    (slideInHorizontally(tween(240)) { -it / 4 } + fadeIn(tween(200))) togetherWith
+                        (slideOutHorizontally(tween(220)) { it } + fadeOut(tween(140)))
+                }
+            },
+            label = "screen",
+            modifier = Modifier.fillMaxSize(),
+        ) { s ->
+            when (s) {
+                Screen.About -> AboutScreen(onBack = { screen = Screen.Editor })
+                Screen.History -> HistoryScreen(
+                    onBack = { screen = Screen.Editor },
+                    onReedit = { rec ->
+                        screen = Screen.Editor
+                        controller.reopenRecord(rec)
+                    },
+                )
+                Screen.Editor -> editor()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExportOption(
+    icon: androidx.compose.ui.graphics.painter.Painter,
+    title: String,
+    badge: String,
+    desc: String,
+    onClick: () -> Unit,
+) {
+    val cs = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = cs.surfaceContainerHighest,
+        contentColor = cs.onSurface,
+        border = BorderStroke(1.dp, cs.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(cs.primary.copy(alpha = 0.16f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, null, tint = cs.primary, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(6.dp))
+                    Tag(badge)
+                }
+                Text(
+                    desc,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    color = cs.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
         }
     }

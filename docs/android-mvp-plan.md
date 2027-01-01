@@ -338,3 +338,20 @@
   - **仓库内容边界**：入库 `android/`（含 `app/src/main/assets/engine` 引擎资源 94 个文件、`jniLibs` 两个 ABI 的已 strip 原生库、`testdata/` 3 张合成测试图、Gradle wrapper）、`licenses/`、`docs/`、`README.md`、`NOTICES.md`、`LICENSE`、`.gitattributes`（文本 LF、`.bat` CRLF、二进制标记）；不入库 `upstream/`、`tools/glslang/`、`dist/`、`android/out/`、`android/build|app/build|.gradle|.kotlin`、`local.properties`、`android/keystore*`、`.workbuddy/`（均已写入 `.gitignore`，README 说明如何获取/生成）。
   - **占位地址落地**：`AboutScreen.kt` 的 `SOURCE_URL` 由 `YinXiangApp/YinXiang` 改为 `https://github.com/lingkele/YinXiang`；README 增补源码仓库/标签说明、上游与 glslang 获取步骤、入/不入库目录说明。
   - **重建 release**：因 `SOURCE_URL` 变更重建 APK：`dist/YinXiang-1.0.0-release.apk` = 21,321,468 字节，SHA-256 `9ec333d4f582fd15d88bf9d6802bc3b322e56c924fa6cc52eff91ef8b7a523e2`，`apksigner verify` 通过（v2），与仓库 `v1.0.0` 标签对应；已验证真机安装后关于页“对应源码”显示新地址且可点击。
+
+- **界面与交互优化（2027-01-02，M4 后追加）**：暗房主题 + 布局/组件/动效整体重构
+  - **主题**（新增 `Theme.kt` + `res/values/themes.xml`）：应用切换为暖黑暗房配色（背景 `#100E0C`、表面 `#15120F`、琥珀主色 `#F0B45A`、青色辅助 `#8CC3CC`、暖白文字 `#F2E9DC`），照片预览框近黑 `#0A0908` 让成片色彩更准；清单主题改为 `Theme.YinXiang`（windowBackground/statusBar/navigationBar 均深色 + 浅色系统图标），首帧即暗色无白闪。
+  - **通用组件**（新增 `Components.kt`）：`IconAction` 圆形图标按钮（禁用/激活色动画）、`SelectChip` 胶囊芯片（选中/描边色动画 + 品牌色圆点）、`ToolTile` 图标标题工具块（旋转/翻转/裁剪工具栏）、`Tag` 小徽章（实时/推荐/档位/几何状态）、`brandColor`（柯达琥珀 / 富士绿 / CineStill 红 / 黑白灰品牌点）、`tierName`。
+  - **图标**：新增 22 个 24dp 矢量图标（`res/drawable/ic_*.xml`：撤销、重做、裁剪、左/右转、自绘水平/垂直镜像、对比、导出、记录、图库、示例场景、返回、关闭、对勾、分享、删除、编辑、查看、信息）。
+  - **主界面**（`MainActivity.kt` 重写）：
+    - 顶栏：应用图标 + 「印相」+ 副标题（`960×600 · 示例场景`，尺寸在前，长文件名省略不挤掉尺寸）+ 圆形「记录」图标按钮 + 「选择照片」胶囊按钮；调试用的 GPU/schema 行移入耗时浮层。
+    - 预览区：18dp 圆角近黑底；裁剪入口为右上角半透明胶囊（含图标）；对比为底部居中胶囊，按住变琥珀色并显示「原片」；渲染 >320ms 才淡入「渲染中」小徽章（滑杆实时拖动不闪烁）；`ui.info` 并入调试浮层；导出进度改为居中卡片（圆角 18dp + 圆头进度条 + 取消导出）。
+    - 底部操作区：撤销/重做改圆形图标按钮；「导出到相册」宽带主按钮居中；「示例场景」改图标按钮；导出成功由常驻行改为 8 秒自动消失的提示条（`✓ 已保存 W×H · 档位 · 耗时` + 分享 + 关闭），出现/消失带滑动淡入动画。
+    - 面板改为底部 dock（顶部 22dp 圆角 + `surfaceContainerLow`）；竖屏编辑器/裁剪两套布局用 `Crossfade` 切换（头部、底部面板分别 180/220ms）；预览→记录→关于整页切换用 `AnimatedContent` 横向滑动 + 淡入淡出（前进从右滑入、返回从左回退），返回键优先关闭关于/记录/裁剪。
+    - 导出选择改为 `ModalBottomSheet`（拖拽把手 + 上滑入场）：两张可选卡片「标准（推荐）· 长边 3400 px · 约 1.5–4 秒」「高清（原图档）· 保留解码分辨率…自动降级」。
+  - **编辑面板**（`EditPanel.kt` 重写）：Tab 顺序调整为 **胶片 / 调色 / 效果 / 构图 / 高级**（`PrimaryTabRow`，选中项加粗 + 主色指示条）；切换 Tab 内容用 `AnimatedContent`（方向感知滑入 + 淡入，220ms）；胶片/相纸芯片带品牌色点，标题行显示当前选中名，选中项离屏时 `LazyRow` 自动滚动对齐；「实时」标签改青色 `Tag`；构图页改为 5 个 `ToolTile`（裁剪/左转/右转/水平翻/垂直翻，翻转激活时琥珀高亮）+ 旋转微调滑杆（-0.0° 显示修正为 0.0°）+ 几何状态 `Tag` 行；高级页底部按钮统一圆角 + 图标。
+  - **裁剪**（`CropPanel.kt`）：取消/应用移到裁剪态顶栏（左上圆形 ✕、右上琥珀圆形 ✓，中间标题 + 状态提示）；底部只留比例芯片行（10 档）与 4 个旋转/翻转 `ToolTile`；裁剪时预览与 `CropOverlay` 同时内缩 12dp，角点手柄不再被圆角预览框裁掉；裁剪框激活时边框与手柄放大并变琥珀色；裁剪覆盖层淡入。
+  - **导出记录**（`HistoryScreen.kt` 重写）：返回改图标按钮 + 标题/条数副标题；卡片式条目（圆角 18dp + 描边）：88dp 缩略图、名称、时间·尺寸、档位 `Tag`（高清用青色）、胶片·相纸、素材名；操作行「重新编辑」主按钮 + 分享/查看圆形图标按钮；右上角新增「移除记录」（`AlertDialog` 确认，说明只删记录与缩略图、相册成片保留，`ExportStore.deleteRecordFiles` 接线，列表项 `animateItem()` 动画）；加载中显示进度圈、空态有图标 + 引导文案；加载/失败提示改 Toast。
+  - **关于页**（`AboutScreen.kt`）：返回改图标按钮，许可对话框与表面色适配暗色主题。
+  - **真机实测（小米 17 Pro Max，debug 逐项 + release R8 冒烟）**：首屏/构图/调色/高级/裁剪（拖动角点、1:1 预设、裁剪态内右转与水平翻转、取消/应用）/导出底部面板/标准导出（提示条 + 分享）/记录页（列表、移除确认、空态）/关于页/横屏布局（左列工具与预览并排）截图正常（`android/out/ui_01…ui_22_*.png`、`m5_01_release_ui.png`）；撤销/重做图标状态正确（`live #3 960×600 裁剪/旋转`）；按住对比原片胶囊变琥珀色并显示「原片」；横屏自动适配；release 清空数据冷启动 `open 180ms`、首帧 `185ms` 正常。
+  - **产物**：`dist/YinXiang-1.0.0-release.apk` = 21,567,424 字节，SHA-256 `0a2d7c686ff7daf5843e9d97a058246453c7132df84567917f548b93329b383f`，`apksigner verify` 通过（v2），`aapt2` 包名/标签/版本不变；README 哈希同步。设备已清理本次测试导出、测试照片、临时脚本与 `pm clear`，release 为干净初始状态；debug 变体已卸载。

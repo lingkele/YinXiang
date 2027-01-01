@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -23,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -140,13 +143,13 @@ fun AboutScreen(onBack: () -> Unit) {
             .padding(12.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(
-                onClick = onBack,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-            ) { Text("返回") }
+            IconButton(onClick = onBack, modifier = Modifier.offset(x = (-8).dp)) {
+                Icon(painterResource(R.drawable.ic_back), "返回")
+            }
             Text(
                 "关于印相",
                 style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
         }
@@ -322,8 +325,8 @@ private fun LicenseDialog(doc: LicenseDoc, onClose: () -> Unit) {
     }
     Dialog(onDismissRequest = onClose) {
         Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             tonalElevation = 4.dp,
             modifier = Modifier
                 .fillMaxWidth()

@@ -1,31 +1,23 @@
 package app.yinxiang.darkroom
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -34,10 +26,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlin.math.hypot
 import kotlin.math.min
 
@@ -55,7 +46,7 @@ val CROP_ASPECTS: List<Pair<String, Double?>> = listOf(
     "9:16" to 9.0 / 16.0,
 )
 
-/** Bottom controls shown while the crop overlay is active. */
+/** Bottom controls shown while the crop overlay is active (cancel / apply live in the header). */
 @Composable
 fun CropPanel(
     ui: EditorUi,
@@ -64,83 +55,51 @@ fun CropPanel(
     onRotate: (Int) -> Unit,
     onFlipH: () -> Unit,
     onFlipV: () -> Unit,
-    onCancel: () -> Unit,
-    onApply: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val g = ui.cropDraft
-    val ready = ui.preview != null && ui.previewGeom?.matchesCropPreview(g) == true
-    Column(modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "调整裁剪",
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                if (ready) "拖动角点缩放 · 框内移动" else "渲染中…",
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+    Column(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             items(CROP_ASPECTS) { (label, ratio) ->
-                val active = aspectLabel == label
-                Button(
+                SelectChip(
+                    label = label,
+                    selected = aspectLabel == label,
                     onClick = { onAspect(label, ratio) },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (active) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (active) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                ) { Text(label, fontSize = 12.sp) }
+                )
             }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(top = 6.dp)
-        ) {
-            OutlinedButton(
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ToolTile(
+                icon = painterResource(R.drawable.ic_rotate_left),
+                label = "左转",
                 onClick = { onRotate(-1) },
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                modifier = Modifier.weight(1f)
-            ) { Text("↺ 左转", fontSize = 12.sp) }
-            OutlinedButton(
+                modifier = Modifier.weight(1f),
+            )
+            ToolTile(
+                icon = painterResource(R.drawable.ic_rotate_right),
+                label = "右转",
                 onClick = { onRotate(1) },
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-                modifier = Modifier.weight(1f)
-            ) { Text("↻ 右转", fontSize = 12.sp) }
-            OutlinedButton(
+                modifier = Modifier.weight(1f),
+            )
+            ToolTile(
+                icon = painterResource(R.drawable.ic_flip_h),
+                label = "水平翻",
                 onClick = onFlipH,
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                active = g.flipH,
                 modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (g.flipH) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                    contentColor = if (g.flipH) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurface,
-                )
-            ) { Text(if (g.flipH) "水平✓" else "水平翻", fontSize = 12.sp) }
-            OutlinedButton(
+            )
+            ToolTile(
+                icon = painterResource(R.drawable.ic_flip_v),
+                label = "垂直翻",
                 onClick = onFlipV,
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
+                active = g.flipV,
                 modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (g.flipV) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                    contentColor = if (g.flipV) MaterialTheme.colorScheme.onPrimaryContainer
-                    else MaterialTheme.colorScheme.onSurface,
-                )
-            ) { Text(if (g.flipV) "垂直✓" else "垂直翻", fontSize = 12.sp) }
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = 6.dp)
-        ) {
-            OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("取消") }
-            Spacer(Modifier.width(8.dp))
-            Button(onClick = onApply, modifier = Modifier.weight(1f)) { Text("应用裁剪") }
+            )
         }
     }
 }
@@ -253,7 +212,8 @@ fun CropOverlay(
         val t = f.top + (dr.y / imgH).toFloat() * f.height
         val r = l + (dr.w / imgW).toFloat() * f.width
         val b = t + (dr.h / imgH).toFloat() * f.height
-        val dim = Color.Black.copy(alpha = 0.55f)
+        val accent = Color(0xFFF0B45A)
+        val dim = Color.Black.copy(alpha = 0.58f)
         drawRect(dim, topLeft = Offset(f.left, f.top), size = Size(f.width, (t - f.top).coerceAtLeast(0f)))
         drawRect(dim, topLeft = Offset(f.left, b), size = Size(f.width, (f.bottom - b).coerceAtLeast(0f)))
         drawRect(
@@ -264,20 +224,31 @@ fun CropOverlay(
             dim, topLeft = Offset(r, t),
             size = Size((f.right - r).coerceAtLeast(0f), (b - t).coerceAtLeast(0f))
         )
-        val grid = Color.White.copy(alpha = 0.45f)
+        val grid = Color.White.copy(alpha = 0.42f)
         for (i in 1..2) {
             val gx = l + (r - l) * i / 3f
             val gy = t + (b - t) * i / 3f
             drawLine(grid, Offset(gx, t), Offset(gx, b), strokeWidth = 1f)
             drawLine(grid, Offset(l, gy), Offset(r, gy), strokeWidth = 1f)
         }
-        drawRect(Color.White, topLeft = Offset(l, t), size = Size(r - l, b - t), style = Stroke(2.5f))
+        drawRect(
+            if (active >= 0) accent else Color.White,
+            topLeft = Offset(l, t),
+            size = Size(r - l, b - t),
+            style = Stroke(2.5f),
+        )
         val corners = listOf(Offset(l, t), Offset(r, t), Offset(l, b), Offset(r, b))
         corners.forEachIndexed { i, c ->
-            drawCircle(Color.White, radius = 8.dp.toPx(), center = c)
+            val hot = active == i
             drawCircle(
-                if (active == i) Color(0xFF29B6F6) else Color.Black.copy(alpha = 0.55f),
-                radius = 4.5.dp.toPx(), center = c
+                if (hot) accent else Color.White,
+                radius = if (hot) 11.dp.toPx() else 9.dp.toPx(),
+                center = c,
+            )
+            drawCircle(
+                if (hot) Color(0xFF2B1C06) else Color.Black.copy(alpha = 0.6f),
+                radius = if (hot) 5.5.dp.toPx() else 4.5.dp.toPx(),
+                center = c,
             )
         }
     }

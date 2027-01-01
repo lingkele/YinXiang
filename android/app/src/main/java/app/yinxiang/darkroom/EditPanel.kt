@@ -1,41 +1,56 @@
 package app.yinxiang.darkroom
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val PANEL_TABS = listOf("胶片", "调色", "效果", "高级", "构图")
-private val GROUP_BY_TAB = listOf(null, "tone", "fx", "adv", null)
+private val PANEL_TABS = listOf("胶片", "调色", "效果", "构图", "高级")
+private val GROUP_BY_TAB = listOf(null, "tone", "fx", null, "adv")
 
 @Composable
 fun EditPanel(
@@ -64,13 +79,27 @@ fun EditPanel(
 ) {
     val schema = ui.schema
     val enabled = (ui.phase == Phase.Idle || ui.phase == Phase.Rendering) && !ui.cropMode
+    val selected = tab.coerceIn(0, PANEL_TABS.size - 1)
     Column(modifier) {
-        TabRow(selectedTabIndex = tab.coerceIn(0, PANEL_TABS.size - 1)) {
+        PrimaryTabRow(
+            selectedTabIndex = selected,
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.primary,
+        ) {
             PANEL_TABS.forEachIndexed { i, title ->
                 Tab(
-                    selected = tab == i,
+                    selected = selected == i,
                     onClick = { onTab(i) },
-                    text = { Text(title, fontSize = 13.sp, fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal) },
+                    text = {
+                        Text(
+                            title,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected == i) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                        )
+                    },
+                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -78,54 +107,78 @@ fun EditPanel(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
         } else {
             Modifier.fillMaxWidth()
         }
-        Column(bodyMod.padding(horizontal = 12.dp, vertical = 6.dp)) {
-            if (schema == null) {
-                Text("参数加载中…", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                return@Column
-            }
-            if (tab == 0) {
-                StockRow("胶片", FILMS, ui.film, enabled, onFilm)
-                Spacer(Modifier.height(6.dp))
-                StockRow("相纸", PAPERS, ui.paper, enabled, onPaper)
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "选片与选纸会重建管线；调色页标「实时」的滑杆不重建，拖动即出图。",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else if (tab == 4) {
-                GeometryPanel(
-                    ui = ui,
-                    enabled = enabled,
-                    onCrop = onCrop,
-                    onRotateQuarter = onRotateQuarter,
-                    onFlipH = onFlipH,
-                    onFlipV = onFlipV,
-                    onStraightenBegin = onStraightenBegin,
-                    onStraightenPreview = onStraightenPreview,
-                    onStraightenCommit = onStraightenCommit,
-                    onResetGeometry = onResetGeometry,
-                )
+        AnimatedContent(
+            targetState = selected,
+            transitionSpec = {
+                val dir = if (targetState > initialState) 1 else -1
+                (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { dir * it / 10 }) togetherWith
+                    (fadeOut(tween(110)) + slideOutHorizontally(tween(110)) { -dir * it / 14 })
+            },
+            label = "tabBody",
+            modifier = bodyMod,
+        ) { tabIndex ->
+            val scrollMod = if (scrollable) {
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
             } else {
-                val group = GROUP_BY_TAB.getOrNull(tab)?.let { PanelSpecs.groupById(it) }
-                if (group != null) {
-                    GroupContent(
-                        group = group,
-                        schema = schema,
+                Modifier.fillMaxWidth()
+            }
+            Column(scrollMod.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                if (schema == null) {
+                    Text(
+                        "参数加载中…",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    return@Column
+                }
+                when (tabIndex) {
+                    0 -> {
+                        StockRow("胶片", FILMS, ui.film, enabled, onFilm)
+                        Spacer(Modifier.height(8.dp))
+                        StockRow("相纸", PAPERS, ui.paper, enabled, onPaper)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "选片与选纸会重建管线；标「实时」的滑杆不重建，拖动即出图。",
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    3 -> GeometryPanel(
                         ui = ui,
                         enabled = enabled,
-                        onPreview = onPreview,
-                        onCommit = onCommit,
-                        onBeginEdit = onBeginEdit,
-                        onResetGroup = onResetGroup,
-                        onResetAll = onResetAll,
-                        onToggleDebug = onToggleDebug,
-                        onAbout = onAbout,
+                        onCrop = onCrop,
+                        onRotateQuarter = onRotateQuarter,
+                        onFlipH = onFlipH,
+                        onFlipV = onFlipV,
+                        onStraightenBegin = onStraightenBegin,
+                        onStraightenPreview = onStraightenPreview,
+                        onStraightenCommit = onStraightenCommit,
+                        onResetGeometry = onResetGeometry,
                     )
+                    else -> {
+                        val group = GROUP_BY_TAB.getOrNull(tabIndex)?.let { PanelSpecs.groupById(it) }
+                        if (group != null) {
+                            GroupContent(
+                                group = group,
+                                schema = schema,
+                                ui = ui,
+                                enabled = enabled,
+                                onPreview = onPreview,
+                                onCommit = onCommit,
+                                onBeginEdit = onBeginEdit,
+                                onResetGroup = onResetGroup,
+                                onResetAll = onResetAll,
+                                onToggleDebug = onToggleDebug,
+                                onAbout = onAbout,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -146,84 +199,78 @@ private fun GeometryPanel(
     onResetGeometry: () -> Unit,
 ) {
     val g = ui.geometry
-    val uiAngle = -g.rotationDeg
+    val uiAngle = if (Math.abs(g.rotationDeg) < 0.05) 0.0 else -g.rotationDeg
     var lastDrag by remember { mutableStateOf<Double?>(null) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            "构图",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f)
-        )
-        TextButton(
-            onClick = onResetGeometry,
-            enabled = enabled && g != Geometry(),
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-        ) { Text("重置构图", fontSize = 12.sp) }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 2.dp)) {
-        Button(
+    SectionBar(
+        title = "构图",
+        trailing = {
+            TextButton(
+                onClick = onResetGeometry,
+                enabled = enabled && g != Geometry(),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier.height(30.dp),
+            ) { Text("重置构图", fontSize = 12.sp) }
+        },
+    )
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(top = 4.dp),
+    ) {
+        ToolTile(
+            icon = painterResource(R.drawable.ic_crop),
+            label = "裁剪",
             onClick = onCrop,
             enabled = enabled && ui.preview != null,
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            modifier = Modifier.weight(1f)
-        ) { Text("裁剪…", fontSize = 12.sp) }
-        OutlinedButton(
+            modifier = Modifier.weight(1f),
+        )
+        ToolTile(
+            icon = painterResource(R.drawable.ic_rotate_left),
+            label = "左转",
             onClick = { onRotateQuarter(-1) },
             enabled = enabled,
-            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-            modifier = Modifier.weight(1f)
-        ) { Text("左转 90°", fontSize = 12.sp) }
-        OutlinedButton(
+            modifier = Modifier.weight(1f),
+        )
+        ToolTile(
+            icon = painterResource(R.drawable.ic_rotate_right),
+            label = "右转",
             onClick = { onRotateQuarter(1) },
             enabled = enabled,
-            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
-            modifier = Modifier.weight(1f)
-        ) { Text("右转 90°", fontSize = 12.sp) }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 6.dp)) {
-        OutlinedButton(
+            modifier = Modifier.weight(1f),
+        )
+        ToolTile(
+            icon = painterResource(R.drawable.ic_flip_h),
+            label = "水平翻",
             onClick = onFlipH,
             enabled = enabled,
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            active = g.flipH,
             modifier = Modifier.weight(1f),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = if (g.flipH) MaterialTheme.colorScheme.primaryContainer
-                else androidx.compose.ui.graphics.Color.Transparent,
-                contentColor = if (g.flipH) MaterialTheme.colorScheme.onPrimaryContainer
-                else MaterialTheme.colorScheme.onSurface,
-            )
-        ) { Text(if (g.flipH) "水平翻转 ✓" else "水平翻转", fontSize = 12.sp) }
-        OutlinedButton(
+        )
+        ToolTile(
+            icon = painterResource(R.drawable.ic_flip_v),
+            label = "垂直翻",
             onClick = onFlipV,
             enabled = enabled,
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+            active = g.flipV,
             modifier = Modifier.weight(1f),
-            colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = if (g.flipV) MaterialTheme.colorScheme.primaryContainer
-                else androidx.compose.ui.graphics.Color.Transparent,
-                contentColor = if (g.flipV) MaterialTheme.colorScheme.onPrimaryContainer
-                else MaterialTheme.colorScheme.onSurface,
-            )
-        ) { Text(if (g.flipV) "垂直翻转 ✓" else "垂直翻转", fontSize = 12.sp) }
+        )
     }
-    Column(Modifier.padding(top = 6.dp)) {
+    Column(Modifier.padding(top = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "旋转微调",
                 fontSize = 13.sp,
                 fontWeight = if (uiAngle != 0.0) FontWeight.SemiBold else FontWeight.Normal,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
             Text(
                 "%+.1f°".format(uiAngle),
                 fontSize = 12.sp,
                 fontWeight = if (uiAngle != 0.0) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (uiAngle != 0.0) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        androidx.compose.material3.Slider(
+        Slider(
             value = uiAngle.toFloat().coerceIn(-45f, 45f),
             valueRange = -45f..45f,
             onValueChange = { v ->
@@ -238,22 +285,25 @@ private fun GeometryPanel(
                 onStraightenCommit(v)
             },
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
     }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(top = 2.dp),
+    ) {
+        Tag("裁剪 ${(g.cropW * 100).toInt()}% × ${(g.cropH * 100).toInt()}%")
+        Tag("旋转 ${((g.quarterTurns % 4 + 4) % 4) * 90}°")
+        if (g.flipH) Tag("水平翻转")
+        if (g.flipV) Tag("垂直翻转")
+    }
     Text(
-        "裁剪 ${(g.cropW * 100).toInt()}% × ${(g.cropH * 100).toInt()}%" +
-            " · 旋转 ${((g.quarterTurns % 4 + 4) % 4) * 90}°" +
-            (if (g.flipH) " · 水平翻转" else "") + (if (g.flipV) " · 垂直翻转" else ""),
+        "「裁剪」里可拖动角点与比例预设；旋转微调 ±45°，松手后重建管线出图。",
         fontSize = 11.sp,
+        lineHeight = 16.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 4.dp)
-    )
-    Text(
-        "裁剪框在「裁剪…」里调整（松开后生效）；旋转微调 ±45°，松手后重建管线出图。",
-        fontSize = 11.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 2.dp)
+        modifier = Modifier.padding(top = 6.dp),
     )
 }
 
@@ -274,19 +324,17 @@ private fun GroupContent(
     val controls = PanelSpecs.visibleControls(group, schema)
     val overriddenInGroup = controls.map { it.second.name }.filter { it in ui.overridden }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            group.title,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f)
-        )
-        TextButton(
-            onClick = { onResetGroup(overriddenInGroup) },
-            enabled = enabled && overriddenInGroup.isNotEmpty(),
-            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-        ) { Text("重置本组", fontSize = 12.sp) }
-    }
+    SectionBar(
+        title = group.title,
+        trailing = {
+            TextButton(
+                onClick = { onResetGroup(overriddenInGroup) },
+                enabled = enabled && overriddenInGroup.isNotEmpty(),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                modifier = Modifier.height(30.dp),
+            ) { Text("重置本组", fontSize = 12.sp) }
+        },
+    )
 
     controls.forEach { (control, spec) ->
         val value = ui.params[spec.name] ?: spec.default
@@ -314,7 +362,10 @@ private fun GroupContent(
     }
 
     if (group.id == "adv") {
-        HorizontalDivider(Modifier.padding(vertical = 6.dp))
+        HorizontalDivider(
+            Modifier.padding(vertical = 8.dp),
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
         ToggleRow(
             label = "显示耗时浮层",
             checked = ui.showDebug,
@@ -323,17 +374,23 @@ private fun GroupContent(
             enabled = true,
             onChange = onToggleDebug,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = onResetAll,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth()
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
         ) { Text("恢复全部默认（胶片 / 相纸 / 参数）") }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = onAbout,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("关于印相与开源许可…") }
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(painterResource(R.drawable.ic_info), null, Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("关于印相与开源许可…")
+        }
     }
 }
 
@@ -356,22 +413,17 @@ private fun SliderRow(
                 c.label,
                 fontSize = 13.sp,
                 fontWeight = if (overridden) FontWeight.SemiBold else FontWeight.Normal,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f),
             )
             if (spec.live) {
-                Text(
-                    "实时",
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(end = 6.dp)
-                )
+                Tag("实时", Modifier.padding(end = 6.dp), color = MaterialTheme.colorScheme.secondary)
             }
             Text(
                 c.format(value),
                 fontSize = 12.sp,
                 fontWeight = if (overridden) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (overridden) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant
+                else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         Slider(
@@ -388,7 +440,7 @@ private fun SliderRow(
                 onCommit(c.name, v)
             },
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
         )
     }
 }
@@ -406,21 +458,16 @@ private fun ToggleRow(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 1.dp)
+            .padding(vertical = 2.dp),
     ) {
         Text(
             label,
             fontSize = 13.sp,
             fontWeight = if (overridden) FontWeight.SemiBold else FontWeight.Normal,
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         )
         if (live) {
-            Text(
-                "实时",
-                fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(end = 6.dp)
-            )
+            Tag("实时", Modifier.padding(end = 6.dp), color = MaterialTheme.colorScheme.secondary)
         }
         Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
     }
@@ -434,27 +481,43 @@ private fun StockRow(
     enabled: Boolean,
     onSelect: (Stock) -> Unit,
 ) {
-    Column(Modifier.padding(vertical = 2.dp)) {
-        Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    val listState = rememberLazyListState()
+    val selectedIdx = stocks.indexOfFirst { it.id == selected.id }
+    LaunchedEffect(selected.id) {
+        if (selectedIdx >= 0) {
+            val visible = listState.layoutInfo.visibleItemsInfo.any { it.index == selectedIdx }
+            if (!visible) listState.animateScrollToItem((selectedIdx - 1).coerceAtLeast(0))
+        }
+    }
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                title,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                selected.label,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+            )
+        }
         LazyRow(
+            state = listState,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(top = 4.dp)
+            contentPadding = PaddingValues(vertical = 6.dp),
         ) {
-            items(stocks) { stock ->
-                val active = stock.id == selected.id
-                Button(
-                    onClick = { onSelect(stock) },
+            items(stocks, key = { it.id }) { stock ->
+                SelectChip(
+                    label = stock.label,
+                    selected = stock.id == selected.id,
                     enabled = enabled,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (active) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.surfaceVariant,
-                        contentColor = if (active) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
-                    Text(stock.label, fontSize = 12.sp)
-                }
+                    dotColor = brandColor(stock.id),
+                    onClick = { onSelect(stock) },
+                )
             }
         }
     }
