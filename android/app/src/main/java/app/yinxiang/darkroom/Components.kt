@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -99,7 +98,6 @@ fun SelectChip(
     selected: Boolean,
     onClick: () -> Unit,
     enabled: Boolean = true,
-    dotColor: Color? = null,
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
@@ -132,15 +130,6 @@ fun SelectChip(
             Modifier.padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            if (dotColor != null) {
-                Box(
-                    Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(if (selected) cs.onPrimary.copy(alpha = 0.85f) else dotColor)
-                )
-                Spacer(Modifier.width(6.dp))
-            }
             Text(
                 label,
                 fontSize = 12.sp,
@@ -230,16 +219,6 @@ fun SectionBar(
         )
         trailing()
     }
-}
-
-/** Brand-tinted dot colour for a film or paper stock id. */
-fun brandColor(stockId: String): Color = when {
-    stockId.startsWith("kodak_tri_x") || stockId.startsWith("kodak_tmax") ||
-        stockId.startsWith("ilford") || stockId.startsWith("fujifilm_neopan") -> Color(0xFFB8B0A4)
-    stockId.startsWith("kodak") -> Color(0xFFE0A04A)
-    stockId.startsWith("fujifilm") -> Color(0xFF62B07A)
-    stockId.startsWith("cinestill") -> Color(0xFFE0665C)
-    else -> Color(0xFF8AB4F8)
 }
 
 /** Human label for an export tier stored in the record. */

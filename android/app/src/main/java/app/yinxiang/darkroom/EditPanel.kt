@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -550,21 +551,21 @@ private fun StockRow(
             Text(
                 selected.label,
                 fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
             )
         }
         LazyRow(
             state = listState,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(vertical = 6.dp),
         ) {
             items(stocks, key = { it.id }) { stock ->
-                SelectChip(
-                    label = stock.label,
+                StockChip(
+                    stock = stock,
                     selected = stock.id == selected.id,
                     enabled = enabled,
-                    dotColor = brandColor(stock.id),
                     onClick = { onSelect(stock) },
                 )
             }

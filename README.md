@@ -72,7 +72,7 @@ bash android/build_native.sh
 cd android
 JAVA_HOME=<jdk17> ANDROID_HOME=<android-sdk> ./gradlew assembleRelease
 # 产物: app/build/outputs/apk/release/app-release.apk
-# 归档: dist/YinXiang-1.0.0-release.apk（21,551,040 字节，SHA-256 1c63b205…08e6，见 dist/SHA256SUMS.txt）
+# 归档: dist/YinXiang-1.0.0-release.apk（21,551,040 字节，SHA-256 4b1a323d…cc92，见 dist/SHA256SUMS.txt）
 # 校验: apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
 ```
 
