@@ -26,6 +26,11 @@ import java.util.concurrent.atomic.AtomicInteger
 
 enum class Phase { Starting, Opening, Idle, Rendering, Exporting, Failed }
 
+/** Transcode/placeholder names such as `28535.jpg` or `1000000246` that carry no real meaning. */
+private val DEGRADED_NAME = Regex("^\\d+(\\.(jpe?g|png|webp|heic|heif))?$", RegexOption.IGNORE_CASE)
+
+private fun isDegradedName(s: String?): Boolean = s.isNullOrBlank() || DEGRADED_NAME.matches(s)
+
 data class ExportResult(
     val uri: Uri,
     val width: Int,
@@ -44,6 +49,8 @@ data class EditorUi(
     val sourceDims: String = "",
     val preview: android.graphics.Bitmap? = null,
     val info: String = "",
+    /** Shown in the preview area (not only in the debug overlay) when no frame can be produced. */
+    val previewError: String = "",
     val progress: Float = 0f,
     val progressStage: String = "",
     val lastExport: ExportResult? = null,
@@ -818,7 +825,14 @@ class EditorController(private val app: Context) {
         runCatching {
             app.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val label = ExportStore.queryDisplayName(app, uri) ?: uri.lastPathSegment ?: "照片"
+        val rawName = ExportStore.queryDisplayName(app, uri)
+        // Photo Picker on some OEMs hands back a transcoded cache entry whose
+        // display name is just a numeric id (e.g. "28535.jpg" or "1000000246");
+        // show a friendly label instead of leaking that into 素材.
+        val label = rawName?.takeIf { !isDegradedName(it) }
+            ?: uri.lastPathSegment?.takeIf { !isDegradedName(it) }
+            ?: "相册照片"
+        Log.i(TAG, "openUri uri=$uri displayName=$rawName label=$label")
         openSource(SourceSpec.Photo(uri, label))
     }
 
@@ -833,7 +847,7 @@ class EditorController(private val app: Context) {
             val st = _ui.value
             if (st.phase != Phase.Idle || st.cropMode) return
             val next = st.copy(
-                phase = Phase.Exporting, progress = 0f, progressStage = "准备…",
+                phase = Phase.Exporting, progress = 0f, progressStage = ProgressStage.label("queued"),
                 notice = "", lastExport = null
             )
             if (_ui.compareAndSet(st, next)) claimed = next
@@ -858,7 +872,7 @@ class EditorController(private val app: Context) {
                     val pj = runCatching { JSONObject(NativeEngine.nativeProgress(sessionId)) }.getOrNull()
                     if (pj != null && !pj.has("error")) {
                         val pct = (pj.optDouble("pct", 0.0) / 100.0).toFloat().coerceIn(0f, 1f)
-                        val stage = pj.optString("stage")
+                        val stage = ProgressStage.label(pj.optString("stage"))
                         _ui.update { it.copy(progress = pct, progressStage = stage) }
                     }
                     delay(120)
@@ -965,7 +979,7 @@ class EditorController(private val app: Context) {
         _ui.update {
             it.copy(
                 phase = Phase.Opening, preview = null, previewGeom = null, sourceLabel = label, sourceDims = "",
-                info = "解码中…", lastExport = null, notice = "", progress = 0f, progressStage = "",
+                info = "解码中…", previewError = "", lastExport = null, notice = "", progress = 0f, progressStage = "",
                 cropMode = false, debug = "",
             )
         }
@@ -984,7 +998,9 @@ class EditorController(private val app: Context) {
                     openSource(SourceSpec.Scene)
                     _ui.update { it.copy(notice = "无法打开上次的照片，已切换到示例场景") }
                 } else {
-                    _ui.update { it.copy(info = "解码失败：$msg") }
+                    _ui.update {
+                        it.copy(info = "解码失败：$msg", previewError = "无法打开这张图片：$msg")
+                    }
                 }
                 return@launch
             }
@@ -1019,7 +1035,10 @@ class EditorController(private val app: Context) {
                     val msg = reply?.optString("error")?.takeIf { it.isNotEmpty() }
                         ?: NativeEngine.nativeLastError()
                     _ui.update {
-                        it.copy(phase = Phase.Idle, sourceDims = "", info = "打开会话失败：$msg")
+                        it.copy(
+                            phase = Phase.Idle, sourceDims = "", info = "打开会话失败：$msg",
+                            previewError = "无法打开这张图片：$msg",
+                        )
                     }
                     return@withContext
                 }
@@ -1196,6 +1215,7 @@ class EditorController(private val app: Context) {
                         phase = if (hasPending()) Phase.Rendering else Phase.Idle,
                         preview = outcome.bmp,
                         previewGeom = g ?: it.previewGeom,
+                        previewError = "",
                         originalBmp = if (geomChanged) null else it.originalBmp,
                         compareActive = if (geomChanged) false else it.compareActive,
                         info = "${outcome.width}×${outcome.height} · ${fmtMs(outcome.elapsedMs)} ms · $mode · " +
@@ -1219,7 +1239,10 @@ class EditorController(private val app: Context) {
                 }
                 _ui.update {
                     if (it.phase == Phase.Rendering) {
-                        it.copy(phase = Phase.Idle, info = "渲染失败：" + outcome.message)
+                        it.copy(
+                            phase = Phase.Idle, info = "渲染失败：" + outcome.message,
+                            previewError = if (it.preview == null) "渲染失败：" + outcome.message else "",
+                        )
                     } else it
                 }
             }

@@ -4,7 +4,7 @@ Android 上的胶片与放大相纸模拟器：打开一张照片，选胶片与
 
 渲染引擎基于 [SpektraLab](https://github.com/JamesQiu2005/SpektraLab)（GPL-3.0-or-later），以 GPL-3.0-or-later 发布，详见 [LICENSE](LICENSE) 与 [NOTICES.md](NOTICES.md)。
 
-源码仓库：<https://github.com/lingkele/YinXiang>；每个版本对应一个源码 tag（`v1.0.0` 对应应用版本 `1.0.0`）。
+源码仓库：<https://github.com/lingkele/YinXiang>；每个版本对应一个源码 tag（`v1.0.1` 对应应用版本 `1.0.1`）。
 
 ## 当前版本
 
@@ -12,7 +12,7 @@ Android 上的胶片与放大相纸模拟器：打开一张照片，选胶片与
 |---|---|
 | 应用名 | 印相 |
 | applicationId / 包名 | `app.yinxiang.darkroom` |
-| versionName / versionCode | `1.0.0` / `1` |
+| versionName / versionCode | `1.0.1` / `2` |
 | minSdk / targetSdk / compileSdk | 29 / 34 / 37 |
 | ABI | arm64-v8a、x86_64 |
 | 导出 | JPEG（sRGB，质量 92）到 `Pictures/印相/`，标准档长边 ≤3400 px（不放大）/ 高清档解码分辨率（长边 ≤4608、≤16 MP） |
@@ -73,7 +73,7 @@ bash android/build_native.sh
 cd android
 JAVA_HOME=<jdk17> ANDROID_HOME=<android-sdk> ./gradlew assembleRelease
 # 产物: app/build/outputs/apk/release/app-release.apk
-# 归档: dist/YinXiang-1.0.0-release.apk（21,551,040 字节，SHA-256 19363e1c…9cbd，见 dist/SHA256SUMS.txt）
+# 归档: dist/YinXiang-1.0.1-release.apk（21,567,424 字节，SHA-256 2753c617…d9ef，见 dist/SHA256SUMS.txt）
 # 校验: apksigner verify --verbose app/build/outputs/apk/release/app-release.apk
 ```
 
@@ -84,10 +84,15 @@ JAVA_HOME=<jdk17> ANDROID_HOME=<android-sdk> ./gradlew assembleRelease
 ## 发布检查清单
 
 - [ ] `app/build.gradle.kts` 中 `versionCode` 递增、`versionName` 更新
-- [ ] `AboutScreen.kt` 的 `SOURCE_URL` 指向已发布的公开源码仓库，并推送与 `versionName` 对应的 tag（`v1.0.0`）
+- [ ] `AboutScreen.kt` 的 `SOURCE_URL` 指向已发布的公开源码仓库，并推送与 `versionName` 对应的 tag（`v1.0.1`）
 - [ ] `bash android/build_native.sh`（若引擎改动）
 - [ ] `./gradlew assembleRelease`，`apksigner verify` 通过，记录 APK SHA-256
 - [ ] 真机回归：启动、选图、裁剪/旋转/翻转、对比、撤销重做、标准/高清导出、导出记录重编辑、关于页与许可全文
+
+## 更新记录
+
+- **1.0.1**（versionCode 2）：修复 M5 验收发现的三处细节——导出进度阶段改为中文（不再显示 `filming.expose.halation` 这类引擎键名，如「胶片显影」「底片扫描校正」）；图片解码/渲染失败时在预览区直接显示原因，不再依赖调试浮层；Photo Picker 返回纯数字降级文件名（如 `28535.jpg`、`1000000246.png`）时，导出记录的「素材」显示为「相册照片」。另含从最近任务划掉/退出后重新打开为全新会话的调整。
+- **1.0.0**（versionCode 1）：首个公开版本。
 
 ## 许可与致谢
 

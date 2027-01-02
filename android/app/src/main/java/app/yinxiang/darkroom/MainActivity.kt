@@ -80,6 +80,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -365,6 +366,22 @@ private fun App(controller: EditorController) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+            if (bmp == null && ui.previewError.isNotEmpty() &&
+                (ui.phase == Phase.Idle || ui.phase == Phase.Failed)
+            ) {
+                Text(
+                    ui.previewError,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    color = Color.White.copy(alpha = 0.86f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .padding(horizontal = 28.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.White.copy(alpha = 0.08f))
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                )
             }
             AnimatedVisibility(
                 visible = cropReady && bmp != null,

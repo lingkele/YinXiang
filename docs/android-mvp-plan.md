@@ -389,3 +389,19 @@
 - 数值一致性抽检（替代桌面参考帧，本机无 MSVC/clang/CMake 无法构建桌面渲染器）：17 Pro Max vs MuMu 同参数导出——示例场景标准档 960×600：平均差 0.057/255、最大 5、PSNR 60.51 dB；12MP 标准档 3400×2550：均值 RGB [64.78,95.00,115.84] vs [64.78,94.99,115.84]、平均差 0.090/255、最大 13、>8/255 为 0%、PSNR 57.32 dB → 跨 GPU/架构数值一致。同机 std vs hires（缩到 3400）：均值一致（≤0.1/255），像素差来自颗粒/光晕按分辨率重算 + 重采样（PSNR 31.39 dB），非漂移。
 - 观察项（不阻塞，1.0.1）：导出进度卡显示引擎阶段键（`filming.expose.halation`）未本地化；解码失败文案仅「显示耗时浮层」开启时可见（可由不完整 PNG 触发）；记录「素材」名显示 Photo Picker 降级名（如 `28535.jpg`）；示例场景导出不上采样（960×600→960×600），README 已补「不放大」说明。
 - 遗留：小米 15 Ultra（`5e0aef2f`）安装时 MIUI 需手机点「继续安装」，期间设备从 adb 掉线，未完成回归；其 `/sdcard/Download/YinXiang-1.0.0-release.apk`、`/sdcard/Pictures/spk_photo_12mp.jpg`、`/data/local/tmp/yx.apk` 待重连后清理。17 Pro Max 与 MuMu 测后已恢复干净状态（17 Pro Max `pm clear` 保留 release 安装；测试导出/照片/截图临时文件已删）。
+
+## 1.0.1 维护更新（2027-01-02）
+
+- 版本：`versionCode 2` / `versionName 1.0.1`；产物 `dist/YinXiang-1.0.1-release.apk`（21,567,424 字节，SHA-256 `2753c61758959bfd6507a2908e0edd2e1d641be481a51396665036f7b821d9ef`），`apksigner verify` v2 通过（同一签名证书 CN=YinXiang）。
+- 改动：
+  1. 会话：划掉最近任务或退出后再打开为全新会话；仅系统回收后台后从最近任务恢复才续编（`MainActivity.onCreate` 依 `savedInstanceState` 判定，`EditPrefs.clearSession`）。提交 `4fa0300`。
+  2. 导出进度阶段本地化（新增 `ProgressStage.kt`）：`filming.expose.*`→胶片曝光、`filming.develop.*`→胶片显影、`scanning.*`→底片扫描校正、`printing.expose.*`→相纸曝光、`printing.develop.*`→相纸显影、`preprocess.*`→读取/构图/测光；未知键回退「成像中…」。
+  3. 预览区直接显示失败原因（`EditorUi.previewError`）：解码失败/会话打开失败/无既有帧时渲染失败，不再只写进调试浮层。
+  4. 记录素材名：Photo Picker 返回纯数字降级名（`28535.jpg`、`1000000246.png`）时改用「相册照片」，保留 `openUri` 日志。
+- 验证（MuMu 模拟器 `127.0.0.1:16384`，Android 15 / x86_64，先 debug 后 release）：
+  - 损坏 PNG → 预览区显示「无法打开这张图片：Input was incomplete.」（`android/out/dbg_101_decode_fail.png`）；
+  - 导出中截图可见「正在导出 40% / 胶片显影」「正在导出 100% / 底片扫描校正」（`dbg_101_prog1.png`、`dbg_101_prog2.png`）；
+  - 记录页显示「素材：相册照片」（`dbg_101_records.png`）；
+  - 冷启动日志 `fresh task: starting a new session`；HOME + `am kill` 后重新进入日志 `task restored by system: keeping last session`，4032×3024 照片与编辑恢复；
+  - release 1.0.1 安装后 `versionName=1.0.1 / versionCode=2`，冷启 465 ms，首帧正常。
+- 线上：`v1.0.1` tag 与 GitHub Release 待发布（发布后在此补充链接）。

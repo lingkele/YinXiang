@@ -23,8 +23,8 @@ android {
         applicationId = "app.yinxiang.darkroom"
         minSdk = 29
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         ndk {
             // The native engine is built for 64-bit only; drop 32-bit helper libs from dependencies.
             abiFilters += listOf("arm64-v8a", "x86_64")
