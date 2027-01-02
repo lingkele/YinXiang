@@ -404,4 +404,4 @@
   - 记录页显示「素材：相册照片」（`dbg_101_records.png`）；
   - 冷启动日志 `fresh task: starting a new session`；HOME + `am kill` 后重新进入日志 `task restored by system: keeping last session`，4032×3024 照片与编辑恢复；
   - release 1.0.1 安装后 `versionName=1.0.1 / versionCode=2`，冷启 465 ms，首帧正常。
-- 线上：`v1.0.1` tag 与 GitHub Release 待发布（发布后在此补充链接）。
+- 线上：GitHub Release `v1.0.1` 已发布 <https://github.com/lingkele/YinXiang/releases/tag/v1.0.1>（「印相 1.0.1」，附件 `YinXiang-1.0.1-release.apk` 21,567,424 字节与 `SHA256SUMS.txt` 186 字节，GitHub 侧摘要与本地一致）；tag `v1.0.1` 指向 `1f10b37`。
