@@ -60,6 +60,20 @@ class EditPrefs(ctx: Context) {
             .apply()
     }
 
+    /**
+     * Ends the previous session: the task was removed (swiped from recents or
+     * exited), so the next launch starts clean. Keeps app-level preferences
+     * such as [showDebug] only. In-memory prefs are updated synchronously even
+     * though the disk write is async.
+     */
+    fun clearSession() {
+        sp.edit()
+            .remove("film").remove("paper")
+            .remove("overrides").remove("geometry")
+            .remove("source_kind").remove("source_uri").remove("source_label")
+            .apply()
+    }
+
     fun loadGeometry(): Geometry {
         val raw = sp.getString("geometry", null) ?: return Geometry()
         return runCatching { Geometry.fromJson(JSONObject(raw)) }.getOrNull() ?: Geometry()

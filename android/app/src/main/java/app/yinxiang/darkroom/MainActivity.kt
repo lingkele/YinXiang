@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -127,10 +128,27 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A null savedInstanceState means a brand-new task: the old one was
+        // swiped away from recents (or the app was exited / force-stopped), so
+        // the previous session is over and we start clean. A non-null bundle
+        // only arrives when the system recreated the activity from a task that
+        // is still alive (process reclaimed in background), so that case keeps
+        // the last session. Note rotation does not recreate this activity
+        // (configChanges in the manifest).
+        if (savedInstanceState == null) {
+            EditPrefs(applicationContext).clearSession()
+            Log.i(TAG, "fresh task: starting a new session")
+        } else {
+            Log.i(TAG, "task restored by system: keeping last session")
+        }
         controller = EditorController(applicationContext)
         controller.start()
         setContent { YinXiangTheme { App(controller) } }
         handleIntent(intent)
+    }
+
+    companion object {
+        private const val TAG = "YinXiang"
     }
 
     override fun onNewIntent(intent: Intent) {
